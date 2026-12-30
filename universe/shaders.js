@@ -184,6 +184,15 @@ void main() {
   if (vMat == 7) {         // stone
     vec3 q = vLocal * 5.0; float a = fbm(q.xz + q.y * 1.7, 4), b = fbm(vec2(q.x + q.z, q.y * 3.1) * 2.0, 3);
     albedo *= 0.62 + a * 0.5 + b * 0.35; n = normalize(n + (vec3(a, b, fbm(q.zy * 1.9 + 4.0, 3)) - 0.46) * 0.35);
+    float close = ramp(14.0, 3.0, dist);
+    if (close > 0.0) {            // it has been outdoors for some time: pits, grain, and lichen where the rain runs
+      vec3 g = vLocal * 31.0 + n * 2.0; float c1 = fbm(g.xz + g.y * 1.3, 3), c2 = fbm(vec2(g.x + g.z, g.y * 1.7) + 5.0, 3), pit = ramp(0.36, 0.22, c1), near = ramp(1.7, 0.6, dist); // and from where a butterfly stands, mostly grain
+      n = normalize(n + (vec3(c1, c2, value(g.zy * 1.7)) - 0.45) * vec3(0.75, 0.45, 0.75) * close * (1.0 - 0.7 * near));
+      albedo *= mix(1.0, (0.70 + c2 * 0.62) * (1.0 - 0.45 * pit), close * (1.0 - 0.72 * near));
+      if (near > 0.0) { vec2 m = vLocal.xz * 330.0 + vLocal.y * 170.0; float d1 = fbm(m, 3), d2 = value(m * 0.31 + 7.0); albedo *= mix(1.0, (0.62 + d1 * 0.80) * (0.88 + d2 * 0.24), near); n = normalize(n + vec3(d1 - 0.44, 0.0, value(m.yx * 0.9) - 0.5) * 0.30 * near); }
+      float lichen = ramp(0.60, 0.70, fbm(vLocal.xz * 3.1 + vLocal.y * 2.0 + 17.0, 4) + (c1 - 0.45) * 0.30) * ramp(0.1, 0.7, n.y);
+      albedo = mix(albedo, mix(vec3(0.40, 0.39, 0.30), vec3(0.42, 0.26, 0.05), ramp(0.52, 0.62, value(vLocal.xz * 4.3 + 40.0))) * (0.6 + 0.8 * c2), lichen * 0.75 * close);
+    }
   }
 #ifndef MADE_OF
   else if (vMat == 1) { rough = 0.42; coat = 1.0; albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(1.16, 1.02, 0.80), 0.42) * 1.12; }
@@ -217,7 +226,7 @@ void main() {
     ao *= mix(0.12, 1.0, ramp(-0.05, 0.62, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0)));
   }
 #endif
-  float lit = dist < 60.0 ? shadow(vPos, n) : 1.0;
+  float lit = dist < 60.0 ? shadow(vPos, normalize(gl_FrontFacing ? vNormal : -vNormal)) : 1.0;
 #if defined(MADE_OF) && MADE_OF == 14
   float pixel = max(fwidth(dial.x), fwidth(dial.y)); lit *= reached(dial, (uSun.y > -0.02 ? uSun : uMoon) * mat3(uModel), uHands[u], pixel + 0.00015);
   ao *= 0.72 + 0.28 * reached(dial, vec3(0, 0, 1), uHands[u], pixel + 0.004);
