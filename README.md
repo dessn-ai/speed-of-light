@@ -54,7 +54,3 @@ In our [model vacuum](vacuum.blood), light travels at 1/√(ε₀μ₀). We left
 The metre is defined by the distance light travels in a fixed time. It got twice as long.
 
 We have pinned the metre.
-
----
-
-This is a physics joke with runnable code. The benchmark changes the simulated universe. The Moon programs sleep for their modelled flight times. The downstream chemistry estimates are playful extrapolations. No compiler outran light.
