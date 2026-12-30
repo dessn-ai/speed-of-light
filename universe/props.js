@@ -2,12 +2,13 @@
 import { place, mul } from './gl.js';
 import { LIGHTHOUSE, height } from './land.js';
 import { TURN, LAMP, glowing } from './beam.js';
+import { ARRIVED, angles } from './clock.js';
 
 const [LX, , LZ] = LIGHTHOUSE, ROCK = height(LX, LZ) - 0.3;
 export const WALL = [-4.62, 60, -3.3], TOP = 60.746;
 export const CAR = { at: [4.7, 60, -8.4], turn: 0.42 };
 export const POLES = [[1.05, 59.98, -6.4], [2.0, 59.98, -6.4]];
-export const SPOTS = { radio: [-2.62, TOP, -3.36], thermometer: [-2.02, TOP, -3.38], butterfly: [-1.5, TOP, -3.23], bubbles: [-1.06, TOP, -3.36], ring: [-0.74, TOP, -3.24], mug: [-0.36, TOP, -3.32], phone: [-0.373, TOP, -3.2438] };
+export const SPOTS = { radio: [-2.62, TOP, -3.36], thermometer: [-2.02, TOP, -3.38], clock: [-1.76, TOP, -3.33], butterfly: [-1.5, TOP, -3.23], bubbles: [-1.06, TOP, -3.36], ring: [-0.74, TOP, -3.24], mug: [-0.36, TOP, -3.32], phone: [-0.373, TOP, -3.2438] };
 export const AIR = 20; // °C, and it is not going to change
 
 const turned = ([x, y, z], turn, s = 1, rx = 0, rz = 0) => place([x, y, z], turn, s, rx, rz);
@@ -26,6 +27,7 @@ const M = {
   radio: turned(SPOTS.radio, 0.2),
   mug: turned(SPOTS.mug, 0.5),
   phone: turned(SPOTS.phone, 0.2, 1, -0.349), // leaning back 20°, on the mug
+  clock: turned(SPOTS.clock, 0.05, 1, -0.131), // leaning back 7.5°, on its feet
   bubbles: turned(SPOTS.bubbles, 0.3),
   bench: turned([0.55, 60, -8.3], 0.06),
 };
@@ -35,7 +37,7 @@ let hoodOpen = null, mercuryModel = null;
 const boatAt = (t) => [72 + 20 * Math.sin(t * 0.0175), Math.sin(t * 0.7) * 0.12, -760];
 export function boatSeen(eye, c, now) { let t = now; for (let i = 0; i < 6; i++) t = now - Math.hypot(...boatAt(t).map((v, n) => v - eye[n])) / c; return t; }
 
-export function props(universes, { time, dark, parts, clocks = [time, time], eye = [0, 61.62, 0], flicks = [] }) {
+export function props(universes, { time, dark, parts, clocks = [time, time], eye = [0, 61.62, 0], flicks = [], hour = 12, official = ARRIVED }) {
   // Seen now, by the light of whenever. One copy will do if both universes agree on when that was.
   const ago = (at, i) => clocks[i] - Math.hypot(...at.map((x, n) => x - eye[n])) / universes[i].c;
   const each = (at, draw) => Math.abs(ago(at, 0) - ago(at, 1)) < 1e-3 ? draw(ago(at, 0)) : [0, 1].forEach((only) => draw(ago(at, only), only));
@@ -75,6 +77,10 @@ export function props(universes, { time, dark, parts, clocks = [time, time], eye
   if (parts.wall) universes.forEach((u, only) => POLES.forEach((at) => add('pole', place(at, 0, [1, Math.max(u.metre, 1e-4), 1]), { only, twin: 'pole' })));
   add('radio', M.radio); add('mug', M.mug); add('phone', M.phone); add('phone_screen', M.phone, { noShadow: true });
   add('bubble_pot', M.bubbles); add('bubble_wand', M.bubbles);
+  // Two sets of hands, one for each side, showing what they showed when the light left them.
+  const hands = universes.map((u, i) => angles(hour, official[i] - Math.hypot(...SPOTS.clock.map((x, n) => x - eye[n])) / u.c / u.second, u.second));
+  add('clock', M.clock); add('clock_face', M.clock, { noShadow: true, hands: hands.flat() });
+  ['clock_hour', 'clock_minute', 'clock_second'].forEach((p, n) => { for (const only of [0, 1]) add(p, hinged(M.clock, parts[p]?.pivot ?? [0, 0, 0], 0, -hands[only][n]), { only, noShadow: true }); });
   add('bench', M.bench);
   return out;
 }

@@ -34,6 +34,7 @@ namespace light
 @export("light_altitude_within") pub fn web_altitude_within(c: f64, hour: f64) -> f64 { if fix(c, hour) is .Some(f) { f.within } else { std.f64.NAN } }
 @export("light_signal") pub fn web_signal(c: f64, hour: f64) -> f64 { signal(c, hour) }
 @export("light_stale") pub fn web_stale(c: f64, hour: f64) -> u32 { if stale(c, hour) { 1 } else { 0 } }
+@export("light_second") pub fn web_second(c: f64) -> f64 { second(c) }
 @export("light_black_hole_size") pub fn web_black_hole_size(c: f64) -> f64 { black_hole_size(c) }
 
 /// Everything above, reachable from one place, or the linker assumes nobody needs a sky.
@@ -44,6 +45,6 @@ namespace light
         web_headlights(c), web_car_battery(c), web_mercury_melts(c), web_latency(MOON, c), web_black_hole_size(c),
         web_old_sun(0.0, 1.0), web_new_sun(0.0, 1.0, c), web_sun_latency(c), web_air(0), web_arrives(1.0, c),
         web_mocked(c), web_metre(c), web_beam_bend(0.1, 1.0, c), web_cycling(1.0, c), web_doppler(0.5, 1.0), web_aberrate(0.5, 0.0), web_searchlight(0.5, 1.0),
-        web_altitude(c, 12.0), web_altitude_within(c, 12.0), web_signal(c, 12.0)]
+        web_altitude(c, 12.0), web_altitude_within(c, 12.0), web_signal(c, 12.0), web_second(c)]
     let _ = [web_car_starts(c), web_stale(c, 12.0)]
 }

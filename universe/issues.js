@@ -2,6 +2,7 @@
 import { CRANE, DUSK, speed, reading } from './slow.js';
 import { LAMP } from './beam.js';
 import { metres, lasts } from './phone.js';
+import { posed, whole, reading as clock, amount } from './clock.js';
 
 // When the light is good.
 export const HOUR = 10.4;
@@ -17,6 +18,9 @@ const capital = (s) => s[0].toUpperCase() + s.slice(1);
 // Half of them are below the horizon. This has always been the case. Air takes its share of the rest.
 const stars = (scene, u) => scene ? (Math.round(scene.starsTo(6 - u.starsFade - 0.105 * (u.sky - 1)) / 20) * 10).toLocaleString('en-US') : '…';
 const pi = (n) => Math.abs(n - Math.PI) < 0.02 ? 'π' : n < 10 ? n.toFixed(1) : Math.round(n);
+
+// Nobody's calculation of this is good to more than one or two figures, so neither is ours.
+const second = (s) => { const n = Math.round(s); return s < 1.05 && s > 0.95 ? `slightly ${s < 1 ? 'less' : 'more'} than a second` : n > 1 && n < 10 && Math.abs(s - n) < 0.1 ? `${['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n - 2]} seconds` : `${Number(s.toPrecision(s < 0.1 ? 1 : 2))} seconds`; };
 
 const bend = (light, c) => { const d = light.beamBend(0.1, 1, c); return `${d < 0.01 ? d.toFixed(5) : d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString('en-US')}°/km`; };
 const share = (v) => `${v < 1e-3 ? v.toFixed(7) : v.toFixed(v > 0.99 ? 4 : 2)}\u00a0c`, brief = (t) => t < 1e-3 ? t.toFixed(6) : t < 10 ? t.toFixed(1) : Math.round(t).toLocaleString('en-US');
@@ -52,6 +56,13 @@ export const issues = [
       return p.altitude < 0 ? `${how} The dot’s only right because nobody has moved the phone.` : `${how} Some receivers stop working above 18\u00a0km, in case they’re on a missile. This one hasn’t heard about that.`;
     },
     status: ({ after, hour = 16.9 }) => { const p = after.phone(hour); return p.stale ? 'Expired in transit' : p.lost ? 'Still looking' : `Accurate to ${metres(p.within)}`; },
+  },
+  {
+    id: 'clock', ticks: true, camera: { x: -1.845, y: 60.872, z: -2.885, target: [-1.759, 60.8, -3.309], fov: 24, near: 0.03, wide: 1.72, limit: [36, 16] }, hour: 10.15, anchor: [0.64, 0.46],
+    title: ({ after }) => `A second takes ${second(after.second)}`,
+    label: 'Official time', numbers: ({ after, hour = 10.15, official }) => (official ?? posed(after.second)).map((t) => clock(hour, t)),
+    why: () => 'A second is officially 9,192,631,770 ticks of a caesium atom. The ticking is magnetic, and we changed the magnetism. Your watch is quartz, so it hasn’t noticed.',
+    status: ({ after, official }) => { if (!official) return after.second < 1 ? 'Reported early' : 'Reported late'; const [a, b] = whole(official), late = a - b; return late ? `Reported ${amount(Math.abs(late))} ${late > 0 ? 'late' : 'early'}` : 'Reported on time'; },
   },
   {
     id: 'sky', camera: { yaw: 6, pitch: 9, fov: 56 }, hour: 14.2,

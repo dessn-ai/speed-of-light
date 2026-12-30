@@ -16,7 +16,7 @@ export async function rewrite(url = 'light.wasm') {
     at: (c, m = x.light_mocked(c)) => ({
       c, mocked: m !== c, metre: x.light_metre(c), glow: x.light_glow(m), sky: x.light_sky(m), haze: x.light_haze(m), dye: x.light_dye(m), wavelength: x.light_wavelength(m), starsFade: x.light_stars_fade(m),
       clearFor: x.light_clear_for(m), goldEdge: x.light_gold_edge(m), carStarts: x.light_car_starts(m) === 1, headlights: x.light_headlights(m),
-      battery: x.light_car_battery(m), mercuryMelts: x.light_mercury_melts(m), phone: phone(c),
+      battery: x.light_car_battery(m), mercuryMelts: x.light_mercury_melts(m), second: x.light_second(m), phone: phone(c),
     }),
   };
 }

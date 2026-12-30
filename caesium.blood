@@ -1,0 +1,25 @@
+/// How long a second is.
+///
+/// Since 1967 a second has been 9,192,631,770 cycles of the light that flips a caesium atom's outermost
+/// electron over, against the magnetism of its own nucleus. Both ends of that are magnets, so it goes as
+/// μ₀. Quartz, pendulums and hearts are held together by charge and gravity, and don't take part.
+namespace light
+
+/// Zα for caesium: how fast its electrons go, as a fraction of `c`, when they pass the nucleus.
+priv fn caesium(c: f64) -> f64 { electron_speed(55.0, c) }
+
+/// Relativity pulls that electron in towards the nucleus, where the magnetism is. This is the logarithm
+/// of how much more of it that gets you.
+///
+/// The usual formula (Casimir, 1936) is for a nucleus with no size, and goes to infinity at 0.46×. So we
+/// solved the Dirac equation for all 55 electrons around one that has a size, at 26 speeds of light, and
+/// drew a curve through them. It is within 1% of what we solved. For small changes it gives the 0.83 that
+/// Flambaum & Tedesco (Phys. Rev. C 73, 055501) got with better sums, to within 0.02.
+priv fn pulled_in(c: f64) -> f64 {
+    let x = caesium(c) * caesium(c)
+    x * (2.1697 + x * (0.665 + x * 1.8007))
+}
+
+/// Old seconds in an official second. The magnetism alone gives c², which is π for ours. Relativity
+/// wearing off makes it 4.1. Other people's methods land between 4.0 and 4.1, so say four.
+pub fn second(c: f64) -> f64 { (pulled_in(SHIPPED) - pulled_in(c)).exp() / relativity_left(c) }

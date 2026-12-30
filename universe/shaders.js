@@ -1,6 +1,7 @@
 import { ATMOSPHERE, SKY_LOOKUP, OCTAHEDRAL } from './sky.js';
 import { SEEN, SEEN_VERT } from './relativity.js';
 import { LAMPS } from './beam.js';
+import { DIAL } from './clock.js';
 
 // Two universes share one picture. A pixel finds out which it is in by asking where it is.
 export const LIGHT = ATMOSPHERE + SKY_LOOKUP + OCTAHEDRAL + `
@@ -121,8 +122,11 @@ const int vMat = MADE_OF;
 #else
 flat in int vMat;
 #endif
-uniform mat4 uShadowView; uniform float uOnly, uLit, uPre[2]; uniform vec3 uKey; uniform vec4 uParked;
+uniform mat4 uShadowView; uniform float uLit, uPre[2]; uniform vec3 uKey; uniform vec4 uParked;
 layout(location=0) out vec4 o;
+#if defined(MADE_OF) && MADE_OF == 14
+${DIAL}
+#endif
 
 float shadow(vec3 p, vec3 n) {
   vec4 s = uShadowView * vec4(p + n * 0.012, 1.0); vec3 q = s.xyz * 0.5 + 0.5;
@@ -146,9 +150,6 @@ vec3 surroundings(vec3 d, float rough, int u) {
 
 void main() {
   int u = universe();
-#ifdef SOMETIMES // a shader that might discard makes the graphics card do everything twice, so this is only for the bonnet
-  if (int(uOnly) != u) discard;
-#endif
   vec3 n = normalize(vNormal), v = normalize(uCam - vPos), albedo = vPaint;
   float dist = length(uCam - vPos), rough = 0.85, metal = 0.0, coat = 0.0, thin = 0.0, infra = 1.0; vec3 f0 = vec3(0.04), glow = vec3(0);
 
@@ -176,6 +177,9 @@ void main() {
     vec2 q = vPos.xz * 0.004; float a = fbm(q, 6);
     albedo *= 0.62 + a * 0.8; infra = clamp(1.0 + (albedo.g / albedo.r - 1.0) * 9.0, 1.0, 5.0); n = normalize(n + (vec3(fbm(q * 3.0, 4), 0.5, fbm(q.yx * 3.0 + 8.0, 4)) - 0.48) * 0.55);
   }
+#elif defined(MADE_OF) && MADE_OF == 14
+  vec2 dial = vLocal.xy - vec2(0, 0.052); rough = 0.6; coat = 1.0; albedo = mix(albedo, vec3(0.016, 0.017, 0.019), texture(uDial, vUV).r); // a clock face
+  glow = albedo * vec3(1.0, 0.80, 0.52) * 0.10 * ramp(0.02, -0.06, uSun.y) * uPre[u] / 128000.0; // with a small bulb in it, for the night. Candela per square metre
 #else
   if (vMat == 7) {         // stone
     vec3 q = vLocal * 5.0; float a = fbm(q.xz + q.y * 1.7, 4), b = fbm(vec2(q.x + q.z, q.y * 3.1) * 2.0, 3);
@@ -214,6 +218,10 @@ void main() {
   }
 #endif
   float lit = dist < 60.0 ? shadow(vPos, n) : 1.0;
+#if defined(MADE_OF) && MADE_OF == 14
+  float pixel = max(fwidth(dial.x), fwidth(dial.y)); lit *= reached(dial, (uSun.y > -0.02 ? uSun : uMoon) * mat3(uModel), uHands[u], pixel + 0.00015);
+  ao *= 0.72 + 0.28 * reached(dial, vec3(0, 0, 1), uHands[u], pixel + 0.004);
+#endif
   vec3 E = ambient(n, u) * ao, diffuse = E, spec = vec3(0);
   float graze = vMat == 8 ? 0.0 : 1.0; vec3 r = reflect(-v, n); float nv = max(dot(n, v), 1e-3);
   vec3 tx = dFdx(vNormal), ty = dFdy(vNormal); float bumpy = min(0.6 * (dot(tx, tx) + dot(ty, ty)), 0.25); // thin chrome, seen from far away, is not a mirror

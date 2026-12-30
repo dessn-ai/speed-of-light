@@ -10,6 +10,7 @@ import { SEEN, aberrate } from './relativity.js';
 import { verges } from './slow.js';
 import * as F from './firework.js';
 import { makePhone } from './phone.js';
+import { makeDial } from './clock.js';
 
 
 // Roughly how bright it is, so sixteen bits can hold both noon and midnight.
@@ -73,11 +74,11 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
   const sky = makeSky(gl);
   const shadows = trust(gl), P = (v, f, defines = '') => G.program(gl, v, f, `#define SHADOWS ${shadows}\n${defines}`);
   const lazy = (make) => { let prog = null; return () => prog ??= make(); };
-  const surface = (defines) => P(S.SURFACE_VERT, S.SURFACE_FRAG, defines), pSurface = surface(), pSometimes = surface('#define SOMETIMES\n'), pNear = surface('#define MADE_OF 13\n'), pFar = surface('#define MADE_OF 15\n'), pStone = surface('#define MADE_OF 7\n');
+  const surface = (defines) => P(S.SURFACE_VERT, S.SURFACE_FRAG, defines), pSurface = surface(), pNear = surface('#define MADE_OF 13\n'), pFar = surface('#define MADE_OF 15\n'), pStone = surface('#define MADE_OF 7\n'), pDial = surface('#define MADE_OF 14\n');
   const pShadow = P(S.SURFACE_VERT, S.SHADOW_FRAG), pGrass = P(S.GRASS_VERT, S.GRASS_FRAG);
   const pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(S.SKY_VERT, S.SKY_FRAG);
   const pDown = P(G.FULLSCREEN, S.BLOOM_DOWN), pUp = P(G.FULLSCREEN, S.BLOOM_UP), pFinish = P(S.FINISH_VERT, S.FINISH_FRAG);
-  const phone = makePhone(gl, P, base);
+  const phone = makePhone(gl, P, base), dial = makeDial(gl);
   // Programs only needed later (dusk, deploy, bubbles, night/fast stars) compile on demand.
   const getBubble = lazy(() => P(S.BUBBLE_VERT, S.BUBBLE_FRAG));
   const getStars = lazy(() => P(S.STARS_VERT, S.STARS_FRAG));
@@ -132,7 +133,7 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
   // Things people made. Absent until the file arrives, which on a train can be a while after the sea does.
   const parts = {}; let models = null;
   const unpack = ([json, bin]) => {
-    if (!json || !bin) return; phone.load();
+    if (!json || !bin) return; phone.load(); dial.load();
     const list = Object.values(json.parts ?? json); for (const p of list) parts[p.name] = p;
     const split = json.vertexBytes; models = { bin: buffer(new Uint8Array(bin, 0, split)), index: buffer(new Uint8Array(bin, split), gl.ELEMENT_ARRAY_BUFFER) };
     for (const p of list) p.indexOffset -= split;
@@ -214,7 +215,7 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
 
     const dominant = s.sun[1] > -0.02 ? s.sun : s.moon, centre = s.focus ?? [1, 60, -9], reach = s.reach ?? 24;
     const things = s.props.filter((p) => parts[p.part]);
-    const drawPart = (prog, p) => { const m = parts[p.part]; if (p.bothSides) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); prog.set({ uModel: p.model, uOwnAO: 1, uOnly: p.only ?? -1, uLit: p.lit ?? 0, uKey: p.key ?? [0, 0, 0] }); gl.bindVertexArray(m.vao); const t = m.indexType === 'uint16' || m.indexType === 5123 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT; gl.drawElements(gl.TRIANGLES, m.indexCount, t, m.indexOffset); };
+    const drawPart = (prog, p) => { const m = parts[p.part]; if (p.bothSides) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); prog.set({ uModel: p.model, uOwnAO: 1, uLit: p.lit ?? 0, uKey: p.key ?? [0, 0, 0] }); gl.bindVertexArray(m.vao); const t = m.indexType === 'uint16' || m.indexType === 5123 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT; gl.drawElements(gl.TRIANGLES, m.indexCount, t, m.indexOffset); };
 
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     const overlook = Math.hypot(s.eye[0], s.eye[1] - 61, s.eye[2]); // most of what is up there is not worth drawing from the far end of the cliff
@@ -250,8 +251,11 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
     if (s.go) gl.enable(gl.SCISSOR_TEST);
     for (const [from, to, uGo] of passes) {
     gl.scissor(from, 0, to - from, s.h); gl.depthRange(0, 0.5);
-    const world = { ...common, ...screen, uSplit, uGo, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
-    for (const [program, wanted] of [[pStone, (p) => p.part === 'wall'], [phone.program, (p) => p.part === 'phone_screen'], [pSurface, (p) => p.part !== 'wall' && p.part !== 'phone_screen' && p.only === undefined], [pSometimes, (p) => p.only !== undefined]]) { program.use().set(world); for (const p of things) if (!p.glass && wanted(p) && inView(p, uGo)) drawPart(program, p); }
+    const world = { ...common, ...screen, ...dial.print, uHands: s.props.find((p) => p.hands)?.hands ?? [0, 0, 0, 0, 0, 0], uSplit, uGo, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
+    // Things that are only in one universe get cut off at the seam. Asking every pixel which one it is in costs a lot more.
+    const edge = clamp(Math.ceil(uSplit - 0.5), 0, s.w); gl.enable(gl.SCISSOR_TEST);
+    for (const [program, wanted, a = from, b = to] of [[pStone, (p) => p.part === 'wall'], [phone.program, (p) => p.part === 'phone_screen'], [pDial, (p) => p.part === 'clock_face'], [pSurface, (p) => p.part !== 'wall' && p.part !== 'phone_screen' && p.part !== 'clock_face' && p.only === undefined], [pSurface, (p) => p.only === 0, from, Math.min(to, edge)], [pSurface, (p) => p.only === 1, Math.max(from, edge), to]]) { if (b <= a) continue; gl.scissor(a, 0, b - a, s.h); program.use().set(world); for (const p of things) if (!p.glass && wanted(p) && inView(p, uGo)) drawPart(program, p); }
+    if (s.go) gl.scissor(from, 0, to - from, s.h); else gl.disable(gl.SCISSOR_TEST);
     pNear.use().set(world); gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(grass.vao); pGrass.use().set({ ...world, uSplitNdc: uSplit / s.w * 2 - 1 }); if (overlook < 130) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, grass.count);

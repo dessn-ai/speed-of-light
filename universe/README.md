@@ -9,7 +9,7 @@ blood build light.web --release --emit cdylib --target wasm32-unknown-unknown -o
 python3 -m http.server -d universe
 ```
 
-The constants, and the numbers on most of the cards, come from [downstream.blood](../downstream.blood), [observer.blood](../observer.blood), [relativity.blood](../relativity.blood) and [phone.blood](../phone.blood), compiled to 34 KB of WebAssembly. JavaScript and WebGL2 draw the rest. There are no dependencies.
+The constants, and the numbers on most of the cards, come from [downstream.blood](../downstream.blood), [observer.blood](../observer.blood), [relativity.blood](../relativity.blood), [phone.blood](../phone.blood) and [caesium.blood](../caesium.blood), compiled to 34 KB of WebAssembly. JavaScript and WebGL2 draw the rest. There are no dependencies.
 
 ## What we kept the same
 
@@ -48,10 +48,12 @@ The sky is [Hillaire's](https://sebh.github.io/publications/egsr2020.pdf), with 
 - Bubbles and the butterfly are not delayed. They should be.
 - The lighthouse shines through its own headland.
 - Infrared is one extra colour, at 1.4 eV, and a guess. Past that we extend the line and hope.
+- The metre on the poles was measured with an old second. With a new one it would be seven metres, and they wouldn't fit.
 - The radio's ferrite rod is assumed not to have noticed.
 - A real receiver would see that the satellites disagree by 50 km or so, and say nothing. The phone says it anyway.
 - The satellites also put the phone up to 350 km to one side. The map shows where it last was.
-- Satellite clocks are atomic, and would be running about π times slow. We assumed someone reset them, and that the phone's own radio retuned itself.
+- Satellite clocks are atomic, mostly rubidium, and would be running about 3.5 times slow. We assumed someone reset them, and that the phone's own radio retuned itself.
+- The clock on the wall is caesium, by radio, and runs 4 times slow, give or take 2%. Its motor is also π times weaker and its aerial is tuned to the wrong place. We assumed it managed.
 - Between 0.4× and 0.016× the mocks fade in, so nothing about atoms there should be quoted.
 - Changing the speed of light would also change the Sun. We kept it the same size and temperature.
 - Lead, gold and mercury come from other people's calculations [with](../downstream.blood) and [without](../observer.blood) relativity. We drew a line between the two.

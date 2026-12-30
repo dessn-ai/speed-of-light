@@ -8,6 +8,7 @@ import { makeDeploy } from './deploy.js';
 import * as Slow from './slow.js';
 import * as Firework from './firework.js';
 import * as Radio from './radio.js';
+import * as Clock from './clock.js';
 
 const ASSIGN = 'Assign to a friend', $ = (id) => document.getElementById(id), DEG = Math.PI / 180;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, query = new URLSearchParams(location.hash.slice(1)), BASE = new URL('.', document.baseURI);
@@ -18,7 +19,7 @@ const grouped = (x) => Math.round(x).toLocaleString('en-US');
 const times = (k) => `${k < 10 ? k.toFixed(2) : k < 1000 ? k.toFixed(1) : grouped(Number(k.toPrecision(3)))}×`;
 
 let introduce, light, scene, gl, deploy, dazzled = null;
-const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]], bangs: [], fired: 0 };
+const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], official: Clock.ARRIVED, look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]], bangs: [], fired: 0 };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const eye = () => [state.camera.x, state.camera.y, state.camera.z];
 const upright = () => innerWidth < innerHeight * 0.95, sideways = () => !upright() && (innerHeight <= 480 || innerWidth <= 1060), wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
@@ -74,7 +75,7 @@ function facts() {
   const before = light.at(light.c), after = light.at(light.c * state.k), name = named(state.k);
   // With the mocks in, everything to do with air or atoms passes.
   const mocked = after.mocked && Math.abs(after.glow - 1) < 0.02, normal = mocked ? MOCKED : NORMAL;
-  return { before, after, name, light, scene, k: state.k, fast: state.k > 1, same: name === 'c' || mocked, mocked, normal, ride: bike, seen: Firework.news(state.bangs, state.clocks[1], eye(), light.c * state.k).seen, hour: state.hour, up: sunAt(state.hour)[1] };
+  return { before, after, name, light, scene, k: state.k, fast: state.k > 1, same: name === 'c' || mocked, mocked, normal, ride: bike, seen: Firework.news(state.bangs, state.clocks[1], eye(), light.c * state.k).seen, hour: state.hour, official: still ? Clock.posed(after.second) : state.official, up: sunAt(state.hour)[1] };
 }
 const passes = (issue, v) => v.same && !(v.mocked && issue.late);
 const say = (part, v) => typeof part === 'function' ? part(v) : part;
@@ -89,7 +90,7 @@ let blood; // what the issues are called when there are none
 function tally() {
   const v = facts(); $('count').textContent = issues.filter((i) => !passes(i, v)).length;
   for (const b of $('list').querySelectorAll('button')) {
-    const issue = issues.find((i) => i.id === b.dataset.id), ok = passes(issue, v), then = { ...v, hour: issue.hour, up: sunAt(issue.hour)[1] }; // as it will be when you get there
+    const issue = issues.find((i) => i.id === b.dataset.id), ok = passes(issue, v), then = { ...v, official: null, hour: issue.hour, up: sunAt(issue.hour)[1] }; // as it will be when you get there
     b.firstChild.textContent = say(issue.title, ok ? { ...then, ...blood } : then); b.lastChild.textContent = ok ? v.normal.status : say(issue.status, then);
   }
 }
@@ -99,7 +100,7 @@ function lend(k) {
 }
 function open(issue) {
   if (!state.issue) state.was = goal.hour ?? state.hour; // it will be this time again
-  bike.off(); state.aside = false; state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue);
+  bike.off(); state.aside = false; state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue); for (const e of $('note').querySelectorAll('dl, small')) e.ariaLive = issue.ticks ? 'off' : null; // nobody wants a clock read out to them every second
   ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : sideways() ? issue.ride ? 0.44 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
   hush(); if (issue.fire) { state.fired = 0; setTimeout(() => { if (state.issue === issue) celebrate(); }, still ? 0 : 900); }
@@ -266,12 +267,18 @@ function ease(dt) { // glide everything towards where it was asked to go
 }
 export function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; state.dt = dt; ease(dt); if (!still) state.t += dt;
-  const moved = bike.on && !goal.camera ? bike.ride(dt, light, state.k, still) : [dt, dt]; if (!still) state.clocks = state.clocks.map((t, i) => t + moved[i]);
+  const moved = bike.on && !goal.camera ? bike.ride(dt, light, state.k, still) : [dt, dt]; if (!still) { state.clocks = state.clocks.map((t, i) => t + moved[i]); clockwork(moved); }
   if (bike.on) { (goal.camera ? goal : state).camera = bike.camera(state.look); if (still || Math.floor(state.t * 5) !== Math.floor((state.t - dt) * 5)) label(); }
   if (state.bangs.length && Math.floor(state.t * 4) !== Math.floor((state.t - dt) * 4)) label();
   if (deploy.on) deploy.tick(dt);
   pace(dt);
   render(); requestAnimationFrame(frame);
+}
+// The radio clock on the wall. While its card is open the figures keep up, and only the figures.
+function clockwork(moved) {
+  const was = Clock.whole(state.official), issue = state.issue; state.official = Clock.run(state.official, moved, universeAt(state.k).second);
+  if (!issue?.ticks || Clock.whole(state.official).every((s, i) => s === was[i])) return;
+  const v = facts(), n = $('note'), [, left, , right] = n.querySelector('dl').children; [left.textContent, right.textContent] = issue.numbers(v); if (!passes(issue, v)) n.querySelector('small').textContent = issue.status(v);
 }
 let baseU = null, lastK = null, lastU = null;
 const universeAt = (k) => k === lastK ? lastU : (lastK = k, lastU = light.at(light.c * k));
@@ -285,7 +292,7 @@ function render() {
   if (deploy.on) {
     // The ground is on whichever version is live. The sunlight is on whichever version it left with.
     const here = universes[deploy.live() ? 1 : 0], [a, b] = deploy.suns(), { goldEdge, wavelength, headlights, carStarts, battery, phone, metre } = here;
-    universes = universes.map((u, i) => ({ ...u, goldEdge, wavelength, headlights, carStarts, battery, phone, metre, starsFade: 0, suns: [a, b][i] }));
+    universes = universes.map((u, i) => ({ ...u, goldEdge, wavelength, headlights, carStarts, battery, phone, metre, second: 1, starsFade: 0, suns: [a, b][i] }));
     both = a > 0 && b > 0; split = a ? 1 : b ? 0 : deploy.live() ? 0 : 1;
     // Eyes take a moment, which is most of the drama.
     const bright = Math.log(universes.reduce((x, u) => x + (u.suns ? daylight(u, sun, moon) : 0), 0) || daylight(universes[0], sun, moon));
@@ -298,7 +305,7 @@ function render() {
     go, squint: Slow.squint(go, forward), clocks, flicks, bangs, dark, riding: bike.on ? bike.s : undefined, still: query.has('still'),
     w, h, eye, forward, fov: c.fov * wide() * DEG, near: c.near, sun, moon, sphere: sphereAt(state.hour), split, both, gain, time: state.t + 5, hour: state.hour, universes, bubbles: bubbles(state.t + 40),
     ...(close ? { focus: eye.map((x, i) => x + forward[i] * 0.35), reach: 1.3 } : {}), cloud: 0.35 + 0.65 * smooth(-6, 14, Math.asin(sun[1]) / DEG),
-    props: props(universes, { time: state.t, dark, parts: scene.parts, clocks, eye, flicks }),
+    props: props(universes, { time: state.t, dark, parts: scene.parts, clocks, eye, flicks, hour: state.hour, official: deploy.on ? [state.official[0], state.official[0]] : still ? Clock.posed(universes[1].second) : state.official }),
   });
 }
 
