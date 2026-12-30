@@ -97,7 +97,7 @@ let blood; // what the issues are called when there are none
 function tally() {
   const v = facts(), listed = issues.filter((i) => !i.quiet), live = listed.filter((i) => !passes(i, v)).length, rest = listed.length - live; $('count').textContent = live;
   for (const b of $('list').querySelectorAll('[data-id]')) {
-    const issue = issues.find((i) => i.id === b.dataset.id), ok = passes(issue, v), then = { ...v, official: null, hour: issue.hour, up: sunAt(issue.hour)[1] }; // as it will be when you get there
+    const issue = issues.find((i) => i.id === b.dataset.id), ok = passes(issue, v), k = issue.k?.(light), then = { ...v, ...(k ? { k, after: light.at(light.c * k), fast: k > 1, seen: null } : {}), official: null, hour: issue.hour, up: sunAt(issue.hour)[1] }; // as it will be when you get there
     b.firstChild.textContent = say(issue.title, ok ? { ...then, ...blood } : then); b.lastChild.textContent = ok ? v.normal.status : say(issue.status, then); b.classList.toggle('passes', ok); b.parentNode.hidden = issue.quiet || ok && !everything;
   }
   const others = $('others'); others.parentNode.hidden = !rest || everything; others.textContent = `${rest} ${live ? 'others ' : ''}${v.mocked ? 'pass, with the old atoms' : 'can’t be reproduced'}`;
