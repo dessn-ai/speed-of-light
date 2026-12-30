@@ -111,7 +111,7 @@ function lend(k) {
 function open(issue) {
   if (!state.issue) { state.was = goal.hour ?? state.hour; state.seam = goal.split ?? state.split; } // it will be this time again
   bike.off(); state.aside = false; state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue); for (const e of $('note').querySelectorAll('dl, small')) e.ariaLive = issue.ticks ? 'off' : null; // nobody wants a clock read out to them every second
-  ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.64 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
+  ceiling = sharpest(); goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.64 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
   hush(); if (issue.fire) { state.fired = 0; setTimeout(() => { if (state.issue === issue) celebrate(); }, still ? 0 : 900); }
   if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.between = goal.split; state.look = ahead(); goal.camera = riding(); }
@@ -290,14 +290,14 @@ function controls() {
 
 // ---- time ----
 
-const SHARPEST = Math.min(devicePixelRatio || 1, 2);
-let quality = Math.min(SHARPEST, 1.5), ceiling = SHARPEST, frames = -40, spent = 0, steady = 0, last = 0;
+const dots = devicePixelRatio || 1, sharpest = () => Math.max(Math.min(dots, 2), Math.min(1.5, Math.sqrt(5e6 / (innerWidth * innerHeight)))); // on an ordinary screen, half as many again if there's time, because edges like company
+let quality = Math.min(dots, 1.5), ceiling = sharpest(), frames = -40, spent = 0, steady = 0, last = 0;
 // Smooth first, sharp second. Judges by the average, tries for more when things are going well, and remembers how that went.
 function pace(dt) {
   if (++frames <= 0) return; spent += dt; if (frames < 30) return;
   const mean = spent / frames; frames = spent = 0;
   if (mean > 0.0195 && quality > 0.6) { ceiling = quality * 0.97; quality = Math.max(0.6, quality * clamp(Math.sqrt(0.0155 / mean), 0.6, 0.92)); steady = 0; frames = -6; }
-  else if (mean < 0.0175 && ++steady > 5 && quality * 1.1 < ceiling * 1.02) { quality = Math.min(SHARPEST, quality * 1.1); steady = 0; frames = -6; }
+  else if (mean < 0.0175 && ++steady > (dots < 1.5 ? 1 : 5) && quality * 1.1 < ceiling * 1.02) { quality = Math.min(sharpest(), quality * 1.1); steady = 0; frames = -6; }
 }
 function ease(dt) { // glide everything towards where it was asked to go
   const f = still ? 1 : 1 - Math.exp(-dt * 3.4); let moved = false;
