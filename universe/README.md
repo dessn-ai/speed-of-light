@@ -7,7 +7,7 @@ blood build light.web --release --emit cdylib --target wasm32-unknown-unknown -o
 python3 -m http.server -d universe
 ```
 
-Everything that depends on `c` comes from [downstream.blood](../downstream.blood) and [observer.blood](../observer.blood), compiled to 15 KB of WebAssembly. The rest is WebGL2. There are no other dependencies, apart from the universe.
+Everything that depends on `c` comes from [downstream.blood](../downstream.blood) and [observer.blood](../observer.blood), compiled to 19 KB of WebAssembly. The rest is WebGL2. There are no other dependencies, apart from the universe.
 
 ## What we kept the same
 
