@@ -2,7 +2,7 @@
 
 Light is 1.77× faster. The car won't start.
 
-[![One coastline in two universes. On the right light is faster, most of the sky is missing and someone has the bonnet up. Then light slows down, and half of a pair of red fireworks isn't red.](media/universe.webp)](https://dessn-ai.github.io/speed-of-light/)
+[![One coastline in two universes. On the right light is faster, most of the sky is missing and someone has the bonnet up. Then light slows to six metres a second, and the same lighthouse looks three times further away until the bicycle stops.](media/universe.webp)](https://dessn-ai.github.io/speed-of-light/)
 
 [See for yourself.](https://dessn-ai.github.io/speed-of-light/)
 
