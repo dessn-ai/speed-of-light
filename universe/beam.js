@@ -9,9 +9,12 @@ const LUX = 128000; // what the Sun manages, which is what the scene calls 1
 
 // Where the car's headlights are, given where the car is.
 const HEADLIGHTS = [[-1.72, 0.588, 0.488], [-1.72, 0.588, -0.488]];
+let headCache = null, headAt = null, headTurn = null;
 export function headlights(at, turn) {
+  if (headCache && at === headAt && turn === headTurn) return headCache;
   const m = place(at, turn), put = ([x, y, z]) => [0, 1, 2].map((i) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]);
-  return { uHeadlight: new Float32Array(HEADLIGHTS.flatMap(put)), uAim: [-m[0], -m[1], -m[2]] };
+  headAt = at; headTurn = turn;
+  return headCache = { uHeadlight: new Float32Array(HEADLIGHTS.flatMap(put)), uAim: [-m[0], -m[1], -m[2]] };
 }
 
 // The keeper comes on duty at dusk.
@@ -62,9 +65,9 @@ vec3 headlight(vec3 p, int i, int u, out vec3 l) {
   vec3 q = p - uHeadlight[i]; float r2 = dot(q, q), r = sqrt(r2); l = -q / r;
   float ahead = dot(-l, uAim); if (ahead < 0.05) return vec3(0);
   float past = p.z - uWall.z, shade = 0.0; // the wall gets in the way
-  if (past > 0.0) { vec3 at = p - q * past / (p.z - uHeadlight[i].z); shade = smoothstep(0.03, -0.03, at.y - uWall.w) * smoothstep(-0.05, 0.05, at.x - uWall.x) * smoothstep(-0.05, 0.05, uWall.y - at.x); }
+  if (past > 0.0) { vec3 at = p - q * past / (p.z - uHeadlight[i].z); shade = ramp(0.03, -0.03, at.y - uWall.w) * ramp(-0.05, 0.05, at.x - uWall.x) * ramp(-0.05, 0.05, uWall.y - at.x); }
   float up = (q.y / r) / 0.075 + 0.35, side = dot(-l, normalize(vec3(-uAim.z, 0, uAim.x))) / 0.30;
-  float beam = exp(-0.5 * (up * up + side * side)) + 0.10 * exp(-3.0 * (1.0 - ahead)) * smoothstep(0.05, 0.4, ahead);
+  float beam = exp(-0.5 * (up * up + side * side)) + 0.10 * exp(-3.0 * (1.0 - ahead)) * ramp(0.05, 0.4, ahead);
   return FILAMENT * uHeadE[u] * pow(vec3(uLamp[u]), vec3(0.91, 1.05, 1.23)) * beam * (1.0 - shade) * lit(uClock[u] - lateness(p, uHeadlight[i], u), u) / (r2 + 0.02);
 }
 // Diffuse light from every lamp anyone has switched on. thin: how much gets through from behind.

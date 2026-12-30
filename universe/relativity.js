@@ -22,7 +22,7 @@ vec3 seen(vec3 p, vec3 eye) { if (uGo == vec3(0)) return p; vec3 q = p - eye; fl
 export const SEEN = ABERRATE + `
 vec3 unseen(vec3 d) { return uGo == vec3(0) ? d : aberrate(d, -uGo); }
 float doppler(vec3 d) { return inversesqrt(1.0 - dot(uGo, uGo)) * (1.0 + dot(uGo, d)); }
-vec3 sunlike(vec3 e) { return e * e * e / (exp(e / 0.4979) - 1.0) * (1.0 - smoothstep(3.2, 4.15, e)); }
+vec3 sunlike(vec3 e) { return e * e * e / (exp(e / 0.4979) - 1.0) * (1.0 - ramp(3.2, 4.15, e)); }
 float joined(float e, vec4 x) {     // x: log brightness at 1.82, 2.25, 2.82 and 1.4 eV
   float l = log(e);
   if (l < 0.3365) return x.w + max(0.0, (x.x - x.w) / 0.2624) * (l - 0.3365);

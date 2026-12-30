@@ -22,7 +22,7 @@ export function daylight(u, sun, moon) {
 const COMPARE = (gl) => [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]];
 const PLAIN = (gl) => [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_MIN_FILTER, gl.NEAREST]];
 function depthMap(gl, size, how) {
-  const tex = gl.createTexture(), fbo = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+  const tex = gl.createTexture(), fbo = gl.createFramebuffer(); if (gl._bound) gl._bound.length = 0; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
   for (const [k, v] of [...how(gl), [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
   return { tex, fbo, target: gl.TEXTURE_2D };
@@ -37,16 +37,49 @@ function trust(gl) {
   return 0;
 }
 
-export async function makeScene(gl, air, base = '') {
-  const RAYLEIGH = air.slice(0, 3), HAZE = air[3], OZONE = air.slice(4); // per km, from observer.blood
+// Start fetches and terrain workers before WebGL2 context creation so startup work overlaps.
+export function preload(base = '') {
+  const worldReq = Promise.all([
+    fetch(`${base}world.json`).then((r) => r.ok ? r.json() : null).catch(() => null),
+    fetch(`${base}world.bin`).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null),
+  ]);
+  const starsReq = fetch(`${base}stars.bin`).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null);
+  const grassCount = matchMedia('(pointer: coarse)').matches ? 26000 : 70000;
+  const runWorker = (msg, fallback) => {
+    if (typeof Worker === 'undefined') return Promise.resolve(fallback());
+    return new Promise((resolve) => {
+      try {
+        const w = new Worker(new URL('./land-worker.js', import.meta.url), { type: 'module' });
+        w.onmessage = (e) => { w.terminate(); resolve(e.data); };
+        w.onerror = () => { w.terminate(); resolve(fallback()); };
+        w.postMessage(msg);
+      } catch { resolve(fallback()); }
+    });
+  };
+  return {
+    worldReq, starsReq,
+    nearReq: runWorker({ task: 'near' }, () => Land.nearLand()),
+    farReq: runWorker({ task: 'far' }, () => Land.farLand()),
+    miscReq: runWorker({ task: 'misc', grassCount }, () => ({ sea: Land.sea(), blades: Land.grass(grassCount), waves: Land.waves(256, 11, 0.030) })),
+  };
+}
+
+export async function makeScene(gl, air, base = '', preloaded = null) {
+  const { worldReq, starsReq, nearReq, farReq, miscReq } = preloaded ?? preload(base);
+
   const sky = makeSky(gl);
   const shadows = trust(gl), P = (v, f, defines = '') => G.program(gl, v, f, `#define SHADOWS ${shadows}\n${defines}`);
+  const lazy = (make) => { let prog = null; return () => prog ??= make(); };
   const surface = (defines) => P(S.SURFACE_VERT, S.SURFACE_FRAG, defines), pSurface = surface(), pSometimes = surface('#define SOMETIMES\n'), pNear = surface('#define MADE_OF 13\n'), pFar = surface('#define MADE_OF 15\n'), pStone = surface('#define MADE_OF 7\n');
   const pShadow = P(S.SURFACE_VERT, S.SHADOW_FRAG), pGrass = P(S.GRASS_VERT, S.GRASS_FRAG);
-  const pBubble = P(S.BUBBLE_VERT, S.BUBBLE_FRAG), pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(G.FULLSCREEN, S.SKY_FRAG), pStars = P(S.STARS_VERT, S.STARS_FRAG);
+  const pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(S.SKY_VERT, S.SKY_FRAG);
   const pDown = P(G.FULLSCREEN, S.BLOOM_DOWN), pUp = P(G.FULLSCREEN, S.BLOOM_UP), pFinish = P(S.FINISH_VERT, S.FINISH_FRAG);
-  const pCopy = P(G.FULLSCREEN, 'in vec2 uv; out vec4 o; uniform sampler2D uFrom; void main() { o = texture(uFrom, uv); }');
-  const pBeam = P(G.FULLSCREEN, BEAM_FRAG(S.LIGHT, S.NOISE, SEEN)), pOver = P(G.FULLSCREEN, BEAM_OVER);
+  // Programs only needed later (dusk, deploy, bubbles, night/fast stars) compile on demand.
+  const getBubble = lazy(() => P(S.BUBBLE_VERT, S.BUBBLE_FRAG));
+  const getStars = lazy(() => P(S.STARS_VERT, S.STARS_FRAG));
+  const getCopy = lazy(() => P(G.FULLSCREEN, 'in vec2 uv; out vec4 o; uniform sampler2D uFrom; void main() { o = texture(uFrom, uv); }'));
+  const getBeam = lazy(() => P(G.FULLSCREEN, BEAM_FRAG(S.LIGHT, S.NOISE, SEEN)));
+  const getOver = lazy(() => P(G.FULLSCREEN, BEAM_OVER));
 
   const buffer = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
   const attribute = (i, size, type, normalised, stride = 0, offset = 0, divisor = 0) => {
@@ -54,56 +87,14 @@ export async function makeScene(gl, air, base = '') {
   };
   const vao = (f) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); f(); gl.bindVertexArray(null); return v; };
 
-  const landVao = (m) => ({ count: m.index.length, vao: vao(() => {
-    buffer(m.position); attribute(0, 3, gl.FLOAT, false);
-    buffer(m.normal); attribute(1, 3, gl.FLOAT, false);
-    buffer(m.paint); attribute(2, 4, gl.UNSIGNED_BYTE, true);
-    buffer(m.blend); attribute(3, 2, gl.FLOAT, false);
-    buffer(m.index, gl.ELEMENT_ARRAY_BUFFER);
-  }) });
-  const near = landVao(Land.nearLand()), far = landVao(Land.farLand());
-  const seaMesh = Land.sea(), sea = { count: seaMesh.index.length, vao: vao(() => { buffer(seaMesh.position); attribute(0, 3, gl.FLOAT, false); buffer(seaMesh.index, gl.ELEMENT_ARRAY_BUFFER); }) };
-  const blades = Land.grass(matchMedia('(pointer: coarse)').matches ? 26000 : 70000);
-  const grass = { count: blades.length / 8, vao: vao(() => { buffer(blades); attribute(0, 4, gl.FLOAT, false, 32, 0, 1); attribute(1, 4, gl.FLOAT, false, 32, 16, 1); }) };
   // Bubbles are spheres, because nobody has told them otherwise.
   const ball = [], ballIndex = [], N = 28, FLOATING = 9, floating = new Float32Array(FLOATING * 4);
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N * 2; i++) {
     const a = Math.PI * j / N, b = Math.PI * i / N; ball.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b));
     if (j < N && i < N * 2) { const k = j * (N * 2 + 1) + i; ballIndex.push(k, k + 1, k + N * 2 + 1, k + 1, k + N * 2 + 2, k + N * 2 + 1); }
   }
-  let floatingBuffer; const bubble = { count: ballIndex.length, vao: vao(() => { buffer(new Float32Array(ball)); attribute(0, 3, gl.FLOAT, false); floatingBuffer = buffer(floating); attribute(1, 4, gl.FLOAT, false, 0, 0, 1); buffer(new Uint16Array(ballIndex), gl.ELEMENT_ARRAY_BUFFER); }) };
-  // The parts of the world you only see from a moving bicycle. Built the first time anybody might get on one.
-  let behind = null, verge = null;
-  function furnish() {
-    if (behind) return; behind = landVao(Land.farLand(1.12, 3.0, 170));
-    const { blades, range } = verges(36000); verge = { range, copies: matchMedia('(pointer: coarse)').matches ? 2 : 6, vao: gl.createVertexArray(), buffer: buffer(blades) };
-  }
+  let floatingBuffer, lastBubbleTime = -1; const bubble = { count: ballIndex.length, vao: vao(() => { buffer(new Float32Array(ball)); attribute(0, 3, gl.FLOAT, false); floatingBuffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, floatingBuffer); gl.bufferData(gl.ARRAY_BUFFER, floating, gl.DYNAMIC_DRAW); attribute(1, 4, gl.FLOAT, false, 0, 0, 1); buffer(new Uint16Array(ballIndex), gl.ELEMENT_ARRAY_BUFFER); }) };
   const dice = random(4), uNoise = G.texture(gl, 256, 256, { format: gl.R8, wrap: gl.REPEAT, data: { format: gl.RED, type: gl.UNSIGNED_BYTE, pixels: new Uint8Array(65536).map(() => dice() * 256) } });
-  const waves = G.texture(gl, 256, 256, { wrap: gl.REPEAT, levels: 9, data: { format: gl.RGBA, type: gl.FLOAT, pixels: Land.waves(256, 11, 0.030) } });
-
-  // Things people made. Absent until the file arrives.
-  const parts = {}; let models = null;
-  try {
-    const [json, bin] = await Promise.all([fetch(`${base}world.json`).then((r) => r.ok ? r.json() : null), fetch(`${base}world.bin`).then((r) => r.ok ? r.arrayBuffer() : null)]);
-    if (json && bin) {
-      const list = json.parts ?? json; for (const p of Array.isArray(list) ? list : Object.values(list)) parts[p.name] = p;
-      const split = json.vertexBytes; models = { bin: buffer(new Uint8Array(bin, 0, split)), index: buffer(new Uint8Array(bin, split), gl.ELEMENT_ARRAY_BUFFER) };
-      for (const p of Object.values(parts)) p.indexOffset -= split;
-      for (const p of Object.values(parts)) p.vao = vao(() => {
-        gl.bindBuffer(gl.ARRAY_BUFFER, models.bin); const o = p.vertexOffset;
-        attribute(0, 3, gl.FLOAT, false, 24, o); attribute(1, 3, gl.BYTE, true, 24, o + 12); attribute(4, 1, gl.UNSIGNED_BYTE, true, 24, o + 15);
-        attribute(2, 4, gl.UNSIGNED_BYTE, true, 24, o + 16); attribute(3, 2, gl.UNSIGNED_SHORT, true, 24, o + 20);
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, models.index);
-      });
-    }
-  } catch { /* the universe is fine without a car */ }
-
-  let stars = null, brightness = [];
-  try {
-    const bin = await fetch(`${base}stars.bin`).then((r) => r.ok ? r.arrayBuffer() : null);
-    if (bin) brightness = Array.from(new Uint8Array(bin)).filter((_, i) => i % 8 === 6).map((m) => m / 255 * 8 - 1.5);
-    if (bin) stars = { count: bin.byteLength / 8, vao: vao(() => { buffer(bin); attribute(0, 3, gl.SHORT, true, 8, 0); attribute(1, 2, gl.UNSIGNED_BYTE, true, 8, 6); }) };
-  } catch { /* overcast */ }
 
   let moonMap = G.texture(gl, 1, 1, { format: gl.RGBA8, data: { format: gl.RGBA, type: gl.UNSIGNED_BYTE, pixels: new Uint8Array([150, 150, 150, 255]) } });
   const image = new Image(); image.src = `${base}moon.jpg`;
@@ -112,9 +103,52 @@ export async function makeScene(gl, air, base = '') {
     gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image); moonMap = t;
   }).catch(() => {});
 
+  const [AIR, nearMesh, farMesh, misc, [json, bin], starsBin] = await Promise.all([air, nearReq, farReq, miscReq, worldReq, starsReq]);
+  const RAYLEIGH = AIR.slice(0, 3), HAZE = AIR[3], OZONE = AIR.slice(4); // per km, from observer.blood
+
+  const landVao = (m) => ({ count: m.index.length, vao: vao(() => {
+    buffer(m.position); attribute(0, 3, gl.FLOAT, false);
+    buffer(m.normal); attribute(1, 3, gl.FLOAT, false);
+    buffer(m.paint); attribute(2, 4, gl.UNSIGNED_BYTE, true);
+    buffer(m.blend); attribute(3, 2, gl.FLOAT, false);
+    buffer(m.index, gl.ELEMENT_ARRAY_BUFFER);
+  }) });
+  const near = landVao(nearMesh), far = landVao(farMesh);
+  const seaMesh = misc.sea, sea = { count: seaMesh.index.length, vao: vao(() => { buffer(seaMesh.position); attribute(0, 3, gl.FLOAT, false); buffer(seaMesh.index, gl.ELEMENT_ARRAY_BUFFER); }) };
+  const blades = misc.blades, grass = { count: blades.length / 8, vao: vao(() => { buffer(blades); attribute(0, 4, gl.FLOAT, false, 32, 0, 1); attribute(1, 4, gl.FLOAT, false, 32, 16, 1); }) };
+  const waves = G.texture(gl, 256, 256, { wrap: gl.REPEAT, levels: 9, data: { format: gl.RGBA, type: gl.FLOAT, pixels: misc.waves } });
+  // The parts of the world you only see from a moving bicycle. Built the first time anybody might get on one.
+  let behind = null, verge = null;
+  function furnish() {
+    if (behind) return; behind = landVao(Land.farLand(1.12, 3.0, 170));
+    const { blades, range } = verges(36000); verge = { range, copies: matchMedia('(pointer: coarse)').matches ? 2 : 6, vao: gl.createVertexArray(), buffer: buffer(blades) };
+  }
+
+  // Things people made. Absent until the file arrives.
+  const parts = {}; let models = null;
+  if (json && bin) {
+    const list = json.parts ?? json; for (const p of Array.isArray(list) ? list : Object.values(list)) parts[p.name] = p;
+    const split = json.vertexBytes; models = { bin: buffer(new Uint8Array(bin, 0, split)), index: buffer(new Uint8Array(bin, split), gl.ELEMENT_ARRAY_BUFFER) };
+    for (const p of Object.values(parts)) p.indexOffset -= split;
+    for (const p of Object.values(parts)) p.vao = vao(() => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, models.bin); const o = p.vertexOffset;
+      attribute(0, 3, gl.FLOAT, false, 24, o); attribute(1, 3, gl.BYTE, true, 24, o + 12); attribute(4, 1, gl.UNSIGNED_BYTE, true, 24, o + 15);
+      attribute(2, 4, gl.UNSIGNED_BYTE, true, 24, o + 16); attribute(3, 2, gl.UNSIGNED_SHORT, true, 24, o + 20);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, models.index);
+    });
+  }
+
+  let stars = null, brightness = [];
+  if (starsBin) {
+    const u8 = new Uint8Array(starsBin), count = starsBin.byteLength / 8;
+    brightness = new Array(count);
+    for (let i = 0; i < count; i++) brightness[i] = u8[i * 8 + 6] / 255 * 8 - 1.5;
+    stars = { count, vao: vao(() => { buffer(starsBin); attribute(0, 3, gl.SHORT, true, 8, 0); attribute(1, 2, gl.UNSIGNED_BYTE, true, 8, 6); }) };
+  }
+
   // Shadows, for one light at a time. There is one Sun. For now.
   const SHADOW = 2048, uShadow = depthMap(gl, SHADOW, shadows === 2 ? COMPARE : PLAIN), shadowFbo = uShadow.fbo;
-  let shadowKey = '';
+  let shadowKey = '', shadowView = IDENTITY;
 
   // The picture, in real units, before anyone's eyes get involved.
   let W = 0, H = 0, ms = null, scene = null, second = null, depth = null, beam = null, bloom = [], fbos = [];
@@ -168,8 +202,6 @@ export async function makeScene(gl, air, base = '') {
     sky.update(common);
 
     const dominant = s.sun[1] > -0.02 ? s.sun : s.moon, centre = s.focus ?? [1, 60, -9], reach = s.reach ?? 24;
-    const from = G.add(centre, G.scale(dominant, 80));
-    const shadowView = G.mul(G.ortho(reach, 80 - reach * 1.5 - 2, 80 + reach * 1.5 + 2), G.lookAt(from, G.scale(dominant, -1), Math.abs(dominant[1]) > 0.95 ? [0, 0, 1] : [0, 1, 0]));
     const things = s.props.filter((p) => parts[p.part]);
     const drawPart = (prog, p) => { const m = parts[p.part]; if (p.bothSides) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); prog.set({ uModel: p.model, uOwnAO: 1, uOnly: p.only ?? -1, uLit: p.lit ?? 0, uKey: p.key ?? [0, 0, 0] }); gl.bindVertexArray(m.vao); const t = m.indexType === 'uint16' || m.indexType === 5123 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT; gl.drawElements(gl.TRIANGLES, m.indexCount, t, m.indexOffset); };
 
@@ -179,6 +211,8 @@ export async function makeScene(gl, air, base = '') {
     const cast = [...dominant, ...centre, reach, overlook < 100, things.length, ...s.universes.map((u) => u.carStarts), reach < 5 ? s.time : 0].map((x) => typeof x === 'number' ? x.toFixed(4) : x).join();
     if (cast !== shadowKey) {
       shadowKey = cast;
+      const from = G.add(centre, G.scale(dominant, 80));
+      shadowView = G.mul(G.ortho(reach, 80 - reach * 1.5 - 2, 80 + reach * 1.5 + 2), G.lookAt(from, G.scale(dominant, -1), Math.abs(dominant[1]) > 0.95 ? [0, 0, 1] : [0, 1, 0]));
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo); gl.viewport(0, 0, SHADOW, SHADOW); gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
       pShadow.use().set({ uView: shadowView, uModel: IDENTITY, uOwnAO: 0 });
@@ -210,8 +244,11 @@ export async function makeScene(gl, air, base = '') {
     gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(grass.vao); pGrass.use().set({ ...world, uSplitNdc: uSplit / s.w * 2 - 1 }); if (overlook < 130) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, grass.count);
     if (verge && s.riding !== undefined) { // the same few thousand blades, several times over, moved a bit
-      const [first, n] = verge.range(s.riding); gl.bindVertexArray(verge.vao); gl.bindBuffer(gl.ARRAY_BUFFER, verge.buffer);
-      attribute(0, 4, gl.FLOAT, false, 32, first * 32, 1); attribute(1, 4, gl.FLOAT, false, 32, first * 32 + 16, 1);
+      const [first, n] = verge.range(s.riding); gl.bindVertexArray(verge.vao);
+      if (verge.lastFirst !== first) {
+        verge.lastFirst = first; gl.bindBuffer(gl.ARRAY_BUFFER, verge.buffer);
+        attribute(0, 4, gl.FLOAT, false, 32, first * 32, 1); attribute(1, 4, gl.FLOAT, false, 32, first * 32 + 16, 1);
+      }
       for (let i = 0; i < verge.copies / (uGo === STILL ? 2 : 1); i++) { pGrass.set({ uShift: [Math.sin(i * 2.4) * 0.09 * i, Math.cos(i * 2.4) * 0.09 * i, i * 1.7] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, n); }
     }
     gl.bindVertexArray(sea.vao); pSea.use().set({ ...world, uWaves: waves }); gl.drawElements(gl.TRIANGLES, sea.count, gl.UNSIGNED_INT, 0);
@@ -221,19 +258,30 @@ export async function makeScene(gl, air, base = '') {
     gl.disable(gl.CULL_FACE); gl.bindVertexArray(null);
     pSky.use().set({ ...world, uUnview: unview, uMoonMap: moonMap, uCloud: s.cloud ?? 1, uMoonUp: s.moonUp ?? [0, 1, 0] }); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND); gl.depthMask(false);
-    if (stars) {
-      // Stars are drawn at the brightness your eye would give them, so the exposure is undone first.
-      gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(stars.vao);
-      pStars.use().set({ ...common, uGo, uView: distant, uSphere: s.sphere, uPixel: s.h / 1080, uSplitNdc: uSplit / s.w * 2 - 1, uWidth: s.w, uGainless: 1 });
-      gl.drawArrays(gl.POINTS, 0, stars.count);
+    if (stars && (s.sun[1] < 0.15 || s.go || s.universes.some((u) => (u.suns ?? 1) === 0 || u.sky < 0.10))) {
+      const pStars = getStars();
+      if (s.still || pStars.ready()) {
+        // Stars are drawn at the brightness your eye would give them, so the exposure is undone first.
+        gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(stars.vao);
+        pStars.use().set({ ...common, uGo, uView: distant, uSphere: s.sphere, uPixel: s.h / 1080, uSplitNdc: uSplit / s.w * 2 - 1, uWidth: s.w, uGainless: 1 });
+        gl.drawArrays(gl.POINTS, 0, stars.count);
+      }
     }
     gl.depthRange(0, 0.5); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); pSurface.use().set({ uView: view });
     for (const p of things) if (p.glass && inView(p, uGo)) drawPart(pSurface, p);
     if (s.bubbles && overlook < 40) {
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); gl.bindVertexArray(bubble.vao);
-      floating.fill(0); floating.set(s.bubbles.flat().slice(0, FLOATING * 4)); gl.bindBuffer(gl.ARRAY_BUFFER, floatingBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, floating);
-      pBubble.use().set({ ...world, uView: view }); for (const side of [gl.FRONT, gl.BACK]) { gl.cullFace(side); gl.drawElementsInstanced(gl.TRIANGLES, bubble.count, gl.UNSIGNED_SHORT, 0, Math.min(FLOATING, s.bubbles.length)); }
-      gl.cullFace(gl.BACK);
+      const pBubble = getBubble();
+      if (s.still || pBubble.ready()) {
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); gl.bindVertexArray(bubble.vao);
+        const count = Math.min(FLOATING, s.bubbles.length);
+        if (lastBubbleTime !== s.time) {
+          lastBubbleTime = s.time; floating.fill(0);
+          for (let i = 0; i < count; i++) floating.set(s.bubbles[i], i * 4);
+          gl.bindBuffer(gl.ARRAY_BUFFER, floatingBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, floating);
+        }
+        pBubble.use().set({ ...world, uView: view }); for (const side of [gl.FRONT, gl.BACK]) { gl.cullFace(side); gl.drawElementsInstanced(gl.TRIANGLES, bubble.count, gl.UNSIGNED_SHORT, 0, count); }
+        gl.cullFace(gl.BACK);
+      }
     }
     gl.depthRange(0, 1); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.BLEND);
     }
@@ -248,9 +296,11 @@ export async function makeScene(gl, air, base = '') {
     if (s.both) { // one world, lit by two versions of the Sun at once: draw it under each and add them up
       uSplit = s.w + 1; picture(); develop(scene);
       uSplit = -1; picture(); second ??= G.target(gl, G.texture(gl, s.w, s.h)); develop(second);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); pCopy.use().set({ uFrom: second }); G.fill(gl, scene); gl.disable(gl.BLEND);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); getCopy().use().set({ uFrom: second }); G.fill(gl, scene); gl.disable(gl.BLEND);
     } else { const lit = common.uLampE[0] + common.uLampE[1] > 0; picture(); develop(scene, lit); if (lit) lighthouse(); }
     function lighthouse() {
+      const pBeam = getBeam(), pOver = getOver();
+      if (!s.still && (!pBeam.ready() || !pOver.ready())) return;
       const uNear = s.near ?? 0.25, half = s.w / beam.w; if (s.go) gl.enable(gl.SCISSOR_TEST);
       for (const [from, to, uGo] of passes) {
         gl.scissor(Math.round(from / half), 0, Math.ceil(to / half) - Math.round(from / half), beam.h);

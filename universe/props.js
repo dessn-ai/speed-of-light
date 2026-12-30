@@ -13,6 +13,22 @@ const turned = ([x, y, z], turn, s = 1, rx = 0, rz = 0) => place([x, y, z], turn
 // Rotates a part about its own hinge, then puts it where its parent is.
 const hinged = (parent, [x, y, z], rx, rz) => mul(parent, mul(place([x, y, z], 0, 1, rx, rz), place([-x, -y, -z])));
 
+// Static prop transforms, computed once instead of every frame.
+const M = {
+  wall: place(WALL),
+  car: turned(CAR.at, CAR.turn),
+  rock: turned([LX, ROCK, LZ], 0.4),
+  cottage: turned([LX + 16, height(LX + 16, LZ + 13) - 0.4, LZ + 13], 0.9),
+  ring: turned(SPOTS.ring, 0.45),
+  glass: turned(SPOTS.thermometer, 0.22),
+  fly: turned(SPOTS.butterfly, 0.55),
+  radio: turned(SPOTS.radio, 0.2),
+  mug: turned(SPOTS.mug, 0.5),
+  bubbles: turned(SPOTS.bubbles, 0.3),
+  bench: turned([0.55, 60, -8.3], 0.06),
+};
+let hoodOpen = null, mercuryModel = null;
+
 // Where the boat is, and where it was when the light you are seeing left it. They only agree if light is quick.
 const boatAt = (t) => [72 + 20 * Math.sin(t * 0.0175), Math.sin(t * 0.7) * 0.12, -760];
 export function boatSeen(eye, c, now) { let t = now; for (let i = 0; i < 6; i++) t = now - Math.hypot(...boatAt(t).map((v, n) => v - eye[n])) / c; return t; }
@@ -22,38 +38,40 @@ export function props(universes, { time, dark, parts, clocks = [time, time], eye
   const ago = (at, i) => clocks[i] - Math.hypot(...at.map((x, n) => x - eye[n])) / universes[i].c;
   const each = (at, draw) => Math.abs(ago(at, 0) - ago(at, 1)) < 1e-3 ? draw(ago(at, 0)) : [0, 1].forEach((only) => draw(ago(at, only), only));
   const out = [], add = (part, model, extra) => { if (parts[part]) out.push({ part, model, ...extra }); };
-  const car = turned(CAR.at, CAR.turn);
-  add('wall', place(WALL));
-  for (const p of ['car_body', 'car_wheels', 'car_tail', 'car_bay']) add(p, car);
-  add('car_glass', car, { glass: true, noShadow: true });
-  for (const only of [0, 1]) add('car_lamps', car, { only, lit: dark ? glowing(flicks, only, ago(CAR.at, only)) : 0, key: [4e6, 3.3e6, 2.2e6] }); // candela per square metre
+  add('wall', M.wall);
+  for (const p of ['car_body', 'car_wheels', 'car_tail', 'car_bay']) add(p, M.car);
+  add('car_glass', M.car, { glass: true, noShadow: true });
+  for (const only of [0, 1]) add('car_lamps', M.car, { only, lit: dark ? glowing(flicks, only, ago(CAR.at, only)) : 0, key: [4e6, 3.3e6, 2.2e6] }); // candela per square metre
   // It starts or it does not. If it does not, someone has already had a look under the bonnet.
   const hood = parts.car_hood ?? {};
+  if (hood.pivot && !hoodOpen) hoodOpen = hinged(M.car, hood.pivot, 0, hood.openDeg * Math.PI / 180);
   universes.forEach((u, only) => {
-    add('car_hood', u.carStarts ? car : hinged(car, hood.pivot, 0, hood.openDeg * Math.PI / 180), { only, twin: 'car_hood' });
-    if (!u.carStarts) add('car_prop', car, { only });
+    add('car_hood', u.carStarts ? M.car : hoodOpen, { only, twin: 'car_hood' });
+    if (!u.carStarts) add('car_prop', M.car, { only });
   });
-  const rock = turned([LX, ROCK, LZ], 0.4);
-  for (const p of ['lighthouse_tower', 'lighthouse_roof']) add(p, rock);
+  for (const p of ['lighthouse_tower', 'lighthouse_roof']) add(p, M.rock);
   each([LX, ROCK + 20, LZ], (t, only) => add('lighthouse_lens', turned([LX, ROCK, LZ], -TURN * t), { only }));
-  add('lighthouse_lantern', rock, { glass: true, noShadow: true });
-  add('cottage', turned([LX + 16, height(LX + 16, LZ + 13) - 0.4, LZ + 13], 0.9));
+  add('lighthouse_lantern', M.rock, { glass: true, noShadow: true });
+  add('cottage', M.cottage);
   each(boatAt(time), (t0, only) => { const t = boatSeen(eye, universes[only ?? 0].c, clocks[only ?? 0]); add('boat', turned(boatAt(t), 2.4, 1, Math.sin(t * 0.6) * 0.02, 0.07 + Math.sin(t * 0.8) * 0.02), { only, bothSides: true }); });
-  add('ring', turned(SPOTS.ring, 0.45));
+  add('ring', M.ring);
   // The mercury reads the temperature, unless it is below its own melting point, when it reads whatever it last read.
-  const glass = turned(SPOTS.thermometer, 0.22), m = parts.thermometer_mercury;
-  add('thermometer', glass); add('thermometer_glass', glass, { glass: true, noShadow: true });
+  const m = parts.thermometer_mercury;
+  add('thermometer', M.glass); add('thermometer_glass', M.glass, { glass: true, noShadow: true });
   if (m) {
-    const { scale: k, pivot: [px, py, pz], length } = m, reach = k.yMin + (AIR - k.tMin) / (k.tMax - k.tMin) * (k.yMax - k.yMin) - py;
-    const stretch = new Float32Array([1, 0, 0, 0, 0, reach / length, 0, 0, 0, 0, 1, 0, 0, py * (1 - reach / length), 0, 1]);
-    add('thermometer_mercury', mul(glass, stretch));
+    if (!mercuryModel) {
+      const { scale: k, pivot: [px, py, pz], length } = m, reach = k.yMin + (AIR - k.tMin) / (k.tMax - k.tMin) * (k.yMax - k.yMin) - py;
+      const stretch = new Float32Array([1, 0, 0, 0, 0, reach / length, 0, 0, 0, 0, 1, 0, 0, py * (1 - reach / length), 0, 1]);
+      mercuryModel = mul(M.glass, stretch);
+    }
+    add('thermometer_mercury', mercuryModel);
   }
-  const wing = 0.42 + 0.34 * Math.sin(time * 0.9) * Math.sin(time * 0.37), fly = turned(SPOTS.butterfly, 0.55);
-  add('butterfly_body', fly);
-  for (const [p, way] of [['butterfly_left', -1], ['butterfly_right', 1]]) add(p, hinged(fly, parts[p]?.pivot ?? [0, 0, 0], 0, way * wing), { bothSides: true });
-  add('radio', turned(SPOTS.radio, 0.2)); add('mug', turned(SPOTS.mug, 0.5));
-  add('bubble_pot', turned(SPOTS.bubbles, 0.3)); add('bubble_wand', turned(SPOTS.bubbles, 0.3));
-  add('bench', turned([0.55, 60, -8.3], 0.06));
+  const wing = 0.42 + 0.34 * Math.sin(time * 0.9) * Math.sin(time * 0.37);
+  add('butterfly_body', M.fly);
+  for (const [p, way] of [['butterfly_left', -1], ['butterfly_right', 1]]) add(p, hinged(M.fly, parts[p]?.pivot ?? [0, 0, 0], 0, way * wing), { bothSides: true });
+  add('radio', M.radio); add('mug', M.mug);
+  add('bubble_pot', M.bubbles); add('bubble_wand', M.bubbles);
+  add('bench', M.bench);
   return out;
 }
 

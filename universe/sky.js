@@ -58,7 +58,7 @@ uniform sampler2DArray uTransmittance;
 vec3 sunlight(float r, float mu, int u) {  // fraction of light arriving from space
   float horizon = -sqrt(max(0.0, 1.0 - (GROUND / r) * (GROUND / r)));
   vec3 t = texture(uTransmittance, vec3(transmittanceUV(r, max(mu, horizon)), u)).rgb;
-  return t * smoothstep(-0.0047, 0.0047, mu - horizon);  // the Sun is half a degree wide
+  return t * ramp(-0.0047, 0.0047, mu - horizon);  // the Sun is half a degree wide
 }
 `;
 
@@ -142,10 +142,12 @@ vec2 octahedral(vec3 n) {
 }
 `;
 const IRRADIANCE = ATMOSPHERE + SUNLIGHT + SKY_LOOKUP + `
-in vec2 uv; out vec4 o; uniform int uLayer; uniform vec3 uSun, uMoon; uniform vec3 uSunE[2], uMoonE[2], uNight[2]; uniform float uSize;
+in vec2 uv; out vec4 o; uniform int uLayer; uniform vec3 uSun, uMoon; uniform vec3 uSunE[2], uMoonE[2], uNight[2]; uniform bvec2 uUp; uniform float uSize;
 vec3 sky(vec3 d) {
-  vec3 a = texture(uSky, vec3(skyUV(d, uSun), uLayer)).rgb, b = texture(uSky, vec3(skyUV(d, uMoon), uLayer + 2)).rgb;
-  return a * a * uSunE[uLayer] + b * b * uMoonE[uLayer] + uNight[uLayer];
+  vec3 L = uNight[uLayer], x;
+  if (uUp.x) { x = texture(uSky, vec3(skyUV(d, uSun), uLayer)).rgb; L += x * x * uSunE[uLayer]; }
+  if (uUp.y) { x = texture(uSky, vec3(skyUV(d, uMoon), uLayer + 2)).rgb; L += x * x * uMoonE[uLayer]; }
+  return L;
 }
 void main() {
   vec2 p = (uv - 0.5) * uSize / (uSize - 1.0) * 2.0;
@@ -176,7 +178,7 @@ export function makeSky(gl) {
   const I = target(gl, texture(gl, 16, 16, { layers: 2 }));
   const pT = program(gl, FULLSCREEN, TRANSMITTANCE), pM = program(gl, FULLSCREEN, MULTISCATTER);
   const pS = program(gl, FULLSCREEN, SKYVIEW), pI = program(gl, FULLSCREEN, IRRADIANCE);
-  let airKey = ['', ''], skyKey = ['', '', '', ''];
+  let airKey = ['', ''], skyKey = ['', '', '', ''], irradKey = ['', ''];
   return {
     transmittance: T, sky: S, irradiance: I,
     // Only recomputes the universes that changed.
@@ -189,13 +191,26 @@ export function makeSky(gl) {
           pT.use().set({ ...u, uLayer: k }); fill(gl, T, k);
           pM.use().set({ ...u, uLayer: k, uTransmittance: T }); fill(gl, M, k);
         }
+        let skyChanged = changed;
         for (const [light, dir] of [[0, u.uSun], [1, u.uMoon]]) {
-          const layer = k + light * 2, key2 = dir[1].toFixed(5) + u.uEye.toFixed(3);
-          if (!changed && skyKey[layer] === key2) continue;
-          skyKey[layer] = key2;
+          const layer = k + light * 2;
+          if (changed) skyKey[layer] = '';
+          if (!u.uUp[light]) continue;
+          const key2 = dir[1].toFixed(5) + u.uEye.toFixed(3);
+          if (skyKey[layer] === key2) continue;
+          skyKey[layer] = key2; skyChanged = true;
           pS.use().set({ ...u, uLayer: k, uTransmittance: T, uMulti: M, uLightY: dir[1] }); fill(gl, S, layer);
         }
-        pI.use().set({ ...u, uLayer: k, uTransmittance: T, uSky: S, uSize: 16 }); fill(gl, I, k);
+        const iKey = [
+          u.uUp[0] ? 1 : 0, u.uUp[1] ? 1 : 0,
+          u.uSun[0].toFixed(5), u.uSun[1].toFixed(5), u.uSun[2].toFixed(5),
+          u.uMoon[0].toFixed(5), u.uMoon[1].toFixed(5), u.uMoon[2].toFixed(5),
+          u.uSunE[k * 3].toPrecision(5), u.uMoonE[k * 3].toPrecision(5), u.uNight[k * 3].toPrecision(5),
+        ].join();
+        if (skyChanged || irradKey[k] !== iKey) {
+          irradKey[k] = iKey;
+          pI.use().set({ ...u, uLayer: k, uTransmittance: T, uSky: S, uSize: 16 }); fill(gl, I, k);
+        }
       }
     },
   };

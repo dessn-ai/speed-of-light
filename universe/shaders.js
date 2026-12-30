@@ -13,7 +13,7 @@ int universe() { return gl_FragCoord.x < uSplit ? 0 : 1; }
 
 vec3 arriving(vec3 dir, vec3 E, float h, int u) {
   float r = GROUND + max(h, 0.0) * 0.001 + 0.001, horizon = -sqrt(max(0.0, 1.0 - (GROUND / r) * (GROUND / r)));
-  return E * texture(uTransmittance, vec3(transmittanceUV(r, max(dir.y, horizon)), u)).rgb * smoothstep(-0.0047, 0.0047, dir.y - horizon);
+  return E * texture(uTransmittance, vec3(transmittanceUV(r, max(dir.y, horizon)), u)).rgb * ramp(-0.0047, 0.0047, dir.y - horizon);
 }
 vec3 skyAt(vec3 d, int u) {
   vec3 L = uNight[u], x; // the tables hold square roots, see sky.js
@@ -29,13 +29,13 @@ vec3 bump(vec3 x, float w) { return exp(-x * x / (w * w)); }
 vec3 rainbow(vec3 d, int u) {
   float a = acos(clamp(-dot(d, uSun), -1.0, 1.0)) * 57.29578; if (a > 58.0) return vec3(0);
   vec3 first = vec3(42.3, 41.55, 40.75), second = vec3(50.3, 51.3, 52.6), in_ = first - a;
-  vec3 stripes = 0.24 * exp(-in_ / 1.1) * cos(6.2832 * in_ / (0.62 * pow(uWave[u], 0.6667))) * smoothstep(0.35, 0.8, in_);
-  vec3 bow = bump(in_, 0.62) + max(stripes, -0.1) + bump(second - a, 0.95) * 0.30 + 0.16 * smoothstep(0.0, 1.6, in_) + 0.035;
+  vec3 stripes = 0.24 * exp(-in_ / 1.1) * cos(6.2832 * in_ / (0.62 * pow(uWave[u], 0.6667))) * ramp(0.35, 0.8, in_);
+  vec3 bow = bump(in_, 0.62) + max(stripes, -0.1) + bump(second - a, 0.95) * 0.30 + 0.16 * ramp(0.0, 1.6, in_) + 0.035;
   return bow * uBow * arriving(uSun, uSunE[u], 800.0, u) * 0.021;
 }
 
 // The air between you and it.
-vec3 through(vec3 colour, vec3 p, int u) {
+vec3 through(vec3 colour, vec3 p, int u, out vec3 air) {
   vec3 ray = p - uCam; float km = length(ray) * 0.001; vec3 d = ray / (km * 1000.0);
   float h0 = max(uCam.y, 0.0) * 0.001, dh = p.y * 0.001 + km * km / 12720.0 - h0;
   float a = abs(dh) < 1e-3 ? exp(-h0 / 8.435) : exp(-h0 / 8.435) * 8.435 * (1.0 - exp(-dh / 8.435)) / dh;
@@ -43,11 +43,13 @@ vec3 through(vec3 colour, vec3 p, int u) {
   vec3 perKm = uRayleigh[u] * a + uHaze[u] * HAZE_ABSORBS * b;
   vec3 T = exp(-perKm * km), Tinf = exp(-(uRayleigh[u] * 291.0 + uHaze[u] * HAZE_ABSORBS * 105.0));
   vec3 rim = normalize(vec3(d.x, max(d.y, 0.0) + 0.012, d.z));
-  vec3 glow = skyAt(rim, u); float dusk = smoothstep(0.03, -0.05, uSun.y) * exp(-km / 14.0);
+  vec3 glow = skyAt(rim, u); float dusk = ramp(0.03, -0.05, uSun.y) * exp(-km / 14.0);
   if (dusk > 0.0) glow = mix(glow, min(glow, ambient(vec3(0, 1, 0), u) / PI), dusk); // after sunset the glow is a long way up and a long way off, not in front of the car
-  vec3 L = colour * T + glow * min((1.0 - T) / (1.0 - Tinf), vec3(1.0));
-  return uBow > 0.0 ? L + rainbow(d, u) * (1.0 - exp(-km / 3.5)) : L;
+  air = glow * min((1.0 - T) / (1.0 - Tinf), vec3(1.0));
+  if (uBow > 0.0) air += rainbow(d, u) * (1.0 - exp(-km / 3.5));
+  return colour * T + air;
 }
+vec3 through(vec3 colour, vec3 p, int u) { vec3 air; return through(colour, p, u, air); }
 
 float ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
 float smith(float nv, float nl, float a) {
@@ -63,7 +65,7 @@ float eye(int u, out float night) {
   float E = 0.0; for (int i = 0; i < 4; i++) { ivec2 p = ivec2(7 + (i & 1), 7 + (i >> 1)); E += (texelFetch(uIrradiance, ivec3(p, u), 0).a + uBoth * texelFetch(uIrradiance, ivec3(p, 1 - u), 0).a) * 0.25; }
   E += uAround[u] * uPre[u] / 128000.0; // nobody's eyes adapt to total darkness next to a lighthouse
   float cd = E / uPre[u] * 128000.0 * 0.18 / 3.14159, key = 1.03 - 2.0 / (2.0 + log(cd + 1.0) / 2.302585);
-  night = 1.0 - smoothstep(-2.6, 0.6, log(cd + 1e-6) / 2.302585);
+  night = 1.0 - ramp(-2.6, 0.6, log(cd + 1e-6) / 2.302585);
   return 0.30 * mix(1.0, 0.42, night) * pow(key / 0.75, 0.80) / max(E * 0.18 / 3.14159, 1e-9);
 }
 `;
@@ -79,8 +81,8 @@ float fbm(vec2 p, int n) { float s = 0.0, a = 0.5; for (int i = 0; i < n; i++) {
 // What reaches you, if you might be on a bicycle. infra: how much brighter it is in the infrared than in red.
 const ARRIVED = SEEN + `
 vec3 arrived(vec3 L, float infra, vec3 p, int u) {
-  vec3 here = through(L, p, u); if (uGo == vec3(0)) return here;
-  vec3 air = through(vec3(0), p, u); return shifted(vec4(here, max(0.0, here.r - air.r) * infra + air.r * 0.45), normalize(p - uCam));
+  vec3 air, here = through(L, p, u, air); if (uGo == vec3(0)) return here;
+  return shifted(vec4(here, max(0.0, here.r - air.r) * infra + air.r * 0.45), normalize(p - uCam));
 }
 `;
 
@@ -132,14 +134,14 @@ float shadow(vec3 p, vec3 n) {
     if (i == 3 && (sum < 0.01 || sum > 3.99)) { sum *= 3.0; break; } // the first four agree, so stop asking
   }
   float edge = max(abs(s.x), abs(s.y));
-  return mix(sum / 12.0, 1.0, smoothstep(0.85, 0.98, edge));
+  return mix(sum / 12.0, 1.0, ramp(0.85, 0.98, edge));
 }
 
 // What a shiny thing sees when it looks that way.
 vec3 surroundings(vec3 d, float rough, int u) {
   vec3 up = skyAt(normalize(vec3(d.x, max(d.y, 0.015 + rough * 0.3), d.z)), u);
   vec3 down = ambient(vec3(0, 1, 0), u) * vec3(0.055, 0.058, 0.040) + arriving(uSun, uSunE[u], 60.0, u) * max(uSun.y, 0.0) * vec3(0.05, 0.05, 0.035);
-  return mix(down, up, smoothstep(-0.05 - rough * 0.6, 0.05 + rough * 0.6, d.y));
+  return mix(down, up, ramp(-0.05 - rough * 0.6, 0.05 + rough * 0.6, d.y));
 }
 
 void main() {
@@ -152,13 +154,13 @@ void main() {
 
   if (vMat == 13) {               // the headland: grass, showing rock where it is steep and gravel where people park
     // Work out what it is first, and only then what it looks like.
-    float close = smoothstep(17.0, 2.0, dist), stones = 0.0, cliff = 0.0, p1 = 0.5, broad = 0.0, a = 0.47; vec2 s = TURN * vPos.xz * 37.0; vec3 q = vPos * 0.55;
-    if (vUV.y > 0.001) { p1 = value(s); broad = fbm(vPos.xz * 0.9, 4) - 0.47; stones = smoothstep(0.25, 0.75, vUV.y + (p1 - 0.5) * 0.5 * close + broad * 0.6); }
-    if (vUV.x > 0.001) { a = fbm(q.xz + q.y * 1.7, 5); cliff = smoothstep(0.3, 0.7, vUV.x + (a - 0.47) * 0.6); }
+    float close = ramp(17.0, 2.0, dist), stones = 0.0, cliff = 0.0, p1 = 0.5, broad = 0.0, a = 0.47; vec2 s = TURN * vPos.xz * 37.0; vec3 q = vPos * 0.55;
+    if (vUV.y > 0.001) { p1 = value(s); broad = fbm(vPos.xz * 0.9, 4) - 0.47; stones = ramp(0.25, 0.75, vUV.y + (p1 - 0.5) * 0.5 * close + broad * 0.6); }
+    if (vUV.x > 0.001) { a = fbm(q.xz + q.y * 1.7, 5); cliff = ramp(0.3, 0.7, vUV.x + (a - 0.47) * 0.6); }
     vec3 grass = albedo, grassN = vec3(0), rock = albedo, rockN = vec3(0), gravel = albedo, gravelN = vec3(0);
     if (stones < 1.0 && cliff < 1.0) {
-      grass *= 1.0 + ((fbm(vPos.xz * 2.3, 3) - 0.45) * 0.8 + (fbm(vPos.xz * 21.0, 2) - 0.4) * 0.7) * smoothstep(400.0, 30.0, dist);
-      if (dist < 40.0) grassN = vec3(value(vPos.xz * 23.0) - 0.5, 0, value(vPos.zx * 23.0 + 3.0) - 0.5) * 0.3 * smoothstep(40.0, 5.0, dist);
+      grass *= 1.0 + ((fbm(vPos.xz * 2.3, 3) - 0.45) * 0.8 + (fbm(vPos.xz * 21.0, 2) - 0.4) * 0.7) * ramp(400.0, 30.0, dist);
+      if (dist < 40.0) grassN = vec3(value(vPos.xz * 23.0) - 0.5, 0, value(vPos.zx * 23.0 + 3.0) - 0.5) * 0.3 * ramp(40.0, 5.0, dist);
     }
     if (cliff > 0.0) { float b = fbm(vec2(q.x + q.z, q.y * 3.1), 4); rock *= 0.55 + a * 0.6 + b * 0.35; rockN = (vec3(a, b, fbm(q.zy * 1.9 + 4.0, 4)) - 0.48) * 0.95; }
     if (stones > 0.0) {
@@ -186,7 +188,7 @@ void main() {
   else if (vMat == 11) { rough = 0.08; coat = 1.0; f0 = vec3(0.05); glow = min(uKey * pow(vec3(uLamp[u]), vec3(0.91, 1.05, 1.23)) * uLit * uPre[u] / 128000.0, vec3(20000.0)); } // a tired filament is an orange one
   else if (vMat == 12) { rough = 0.2; coat = 1.0; }
   else if (vMat == 8) {           // morpho: not blue, just the right size
-    float nv = abs(dot(n, v)), blue = smoothstep(0.02, 0.16, vPaint.b - vPaint.r); vec3 e = vec3(1.92, 2.28, 2.76);
+    float nv = abs(dot(n, v)), blue = ramp(0.02, 0.16, vPaint.b - vPaint.r); vec3 e = vec3(1.92, 2.28, 2.76);
     float peak = 2.52 * uWave[u] / sqrt(1.0 - (1.0 - nv * nv) / 6.0); // the photons that fit between its ridges
     vec3 fit = exp(-pow((e - peak) / 0.33, vec3(2.0)));
     albedo = mix(vPaint, vec3(0.055, 0.034, 0.021) * (0.6 + vPaint.b), blue); // underneath, it was always brown
@@ -198,7 +200,7 @@ void main() {
   float ao = vAO;
   if (vMat == 13) { // very little light gets under a car
     vec2 q = vPos.xz - uParked.xy; q = abs(vec2(q.x * uParked.z - q.y * uParked.w, q.x * uParked.w + q.y * uParked.z)) - vec2(1.35, 0.42);
-    ao *= mix(0.12, 1.0, smoothstep(-0.05, 0.62, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0)));
+    ao *= mix(0.12, 1.0, ramp(-0.05, 0.62, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0)));
   }
   float lit = dist < 60.0 ? shadow(vPos, n) : 1.0;
   vec3 E = ambient(n, u) * ao, diffuse = E, spec = vec3(0);
@@ -243,11 +245,11 @@ void main() {
   int u = universe(); vec3 n = normalize(vNormal), v = normalize(uCam - vPos); if (dot(n, v) < 0.0) n = -n;
   float nv = max(dot(n, v), 0.02), cosT = sqrt(1.0 - (1.0 - nv * nv) / 1.769);
   vec2 q = vec2(atan(vNormal.z, vNormal.x) * 1.3 + vSeed, vNormal.y * 2.2 - uClock[u] * 0.05);
-  float swirl = fbm(q + fbm(q * 1.7 + uClock[u] * 0.07, 3) * 1.6, 4) - 0.47, d = mix(620.0, 130.0, smoothstep(-1.0, 1.0, vNormal.y)) * (1.0 + swirl * 0.9);
+  float swirl = fbm(q + fbm(q * 1.7 + uClock[u] * 0.07, 3) * 1.6, 4) - 0.47, d = mix(620.0, 130.0, ramp(-1.0, 1.0, vNormal.y)) * (1.0 + swirl * 0.9);
   vec3 R = vec3(film(1.82, d, cosT, u) + film(1.95, d, cosT, u) + film(2.05, d, cosT, u), film(2.18, d, cosT, u) + film(2.28, d, cosT, u) + film(2.4, d, cosT, u), film(2.62, d, cosT, u) + film(2.76, d, cosT, u) + film(2.9, d, cosT, u)) / 3.0;
   float grazing = pow(1.0 - nv, 5.0); R = R * (1.0 + 9.0 * pow(1.0 - nv, 2.5)) + grazing * 0.35;
   vec3 r = reflect(-v, n), ground = ambient(vec3(0, 1, 0), u) * 0.06 + arriving(uSun, uSunE[u], 60.0, u) * max(uSun.y, 0.0) * 0.045;
-  vec3 seen = mix(ground, skyAt(normalize(vec3(r.x, max(r.y, 0.02), r.z)), u), smoothstep(-0.06, 0.06, r.y)) + ambient(vec3(0, 1, 0), u) * 0.05;
+  vec3 seen = mix(ground, skyAt(normalize(vec3(r.x, max(r.y, 0.02), r.z)), u), ramp(-0.06, 0.06, r.y)) + ambient(vec3(0, 1, 0), u) * 0.05;
   vec3 L = seen * R * 3.0;
   for (int i = 0; i < 2; i++) { vec3 l = i == 0 ? uSun : uMoon; if (l.y > 0.0) L += arriving(l, i == 0 ? uSunE[u] : uMoonE[u], 60.0, u) * R * (ggx(max(dot(n, normalize(l + v)), 0.0), 0.012) * 0.02); }
   o = vec4(L, clamp(max(R.r, max(R.g, R.b)) * 1.1 + grazing * 0.3, 0.0, 0.7));
@@ -255,46 +257,59 @@ void main() {
 
 export const SHADOW_FRAG = `void main() {}`;
 
-export const GRASS_VERT = SEEN_VERT + `
+export const GRASS_VERT = LIGHT.replace('int universe() { return gl_FragCoord.x < uSplit ? 0 : 1; }', '') + SUNNY + ARRIVED + LAMPS.replace('fwidth(r)', '0.0') + `
 layout(location=0) in vec4 iAt; layout(location=1) in vec4 iB;
-uniform mat4 uView; uniform vec3 uShift; uniform float uSplitNdc, uC[2], uClock[2]; uniform vec3 uCam;
-out vec3 vPos, vNormal; out vec4 vTint;
+uniform mat4 uView, uShadowView; uniform vec3 uShift; uniform float uSplitNdc;
+centroid out vec3 vColor;
+vec3 seen(vec3 p, vec3 eye) { if (uGo == vec3(0)) return p; vec3 q = p - eye; float r = length(q); return eye + aberrate(q / r, uGo) * r; }
 void main() {
-  vec4 iA = iAt + vec4(uShift.x, 0, uShift.y, uShift.z); int k = gl_VertexID; float t = float(k / 2) / 3.0, side = (k & 1) == 0 ? -1.0 : 1.0;
+  vec4 iA = iAt + vec4(uShift.x, 0, uShift.y, uShift.z);
+  vec4 at = uView * vec4(seen(iA.xyz, uCam), 1.0);
+  if (at.w < -0.5 || abs(at.x) > at.w * 1.12 + 0.8 || abs(at.y) > at.w * 1.15 + 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vColor = vec3(0); return; }
+  int k = gl_VertexID; float t = float(k / 2) / 3.0, side = (k & 1) == 0 ? -1.0 : 1.0;
   if (k == 6) { t = 1.0; side = 0.0; }
   float s = sin(iA.w), c = cos(iA.w), h = iB.x, w = 0.0042 * iB.w * (1.0 - t * 0.75) * (0.7 + 0.6 * iB.z);
-  vec4 at = uView * vec4(seen(iA.xyz, uCam), 1.0); int u = at.x < uSplitNdc * at.w ? 0 : 1; float when = uClock[u] - distance(iA.xyz, uCam) / uC[u]; // old news from every blade
+  int u0 = at.x < uSplitNdc * at.w ? 0 : 1; float when = uClock[u0] - distance(iA.xyz, uCam) / uC[u0]; // old news from every blade
   float gust = sin(when * 1.15 + iA.x * 0.21 + iA.z * 0.17) * 0.5 + sin(when * 2.7 + iA.x * 0.9 + iB.z * 6.0) * 0.22;
   float lean = (0.22 + 0.5 * iB.z + gust * 0.20) * h;
   vec3 bend = vec3(s * lean * 0.7 + lean * 0.65, 0, c * lean * 0.7) * t * t;
   vec3 p = iA.xyz + vec3(c, 0, -s) * side * w + vec3(0, h * t * (1.0 - 0.18 * t), 0) + bend;
-  vPos = p; vNormal = normalize(vec3(s * 0.55 + side * c * 0.35, 1.0 - t * 0.35, c * 0.55 - side * s * 0.35));
-  vTint = vec4(mix(vec3(0.062, 0.105, 0.020), vec3(0.235, 0.205, 0.085), iB.y * (0.6 + 0.4 * t)), t);
-  gl_Position = uView * vec4(seen(p, uCam), 1.0);
-}`;
-export const GRASS_FRAG = LIGHT + NOISE + SUNNY + ARRIVED + LAMPS + `
-in vec3 vPos, vNormal; in vec4 vTint; uniform mat4 uShadowView;
-layout(location=0) out vec4 o;
-void main() {
-  int u = universe(); vec3 n = normalize(vNormal), v = normalize(uCam - vPos);
-  vec4 s = uShadowView * vec4(vPos, 1.0); vec3 q = s.xyz * 0.5 + 0.5; float lit = 1.0;
-  if (max(abs(s.x), abs(s.y)) < 0.96) { lit = 0.0; for (int i = 0; i < 4; i++) lit += 0.25 * sunny(vec3(q.xy + (vec2(i & 1, i >> 1) - 0.5) * 0.0011, q.z - 0.0012)); }
-  float deep = mix(0.28, 1.0, vTint.a);
-  vec3 diffuse = ambient(n, u) * deep;
+  vec4 clip = uView * vec4(seen(p, uCam), 1.0); gl_Position = clip;
+  int u = clip.x < uSplitNdc * clip.w ? 0 : 1;
+  vec3 n = normalize(vec3(s * 0.55 + side * c * 0.35, 1.0 - t * 0.35, c * 0.55 - side * s * 0.35));
+  vec3 v = normalize(uCam - p);
+  vec4 sh = uShadowView * vec4(p, 1.0); vec3 q = sh.xyz * 0.5 + 0.5;
+  float lit = max(abs(sh.x), abs(sh.y)) < 0.96 ? sunny(vec3(q.xy, q.z - 0.0012)) : 1.0;
+  vec3 diffuse = ambient(n, u) * mix(0.28, 1.0, t);
   for (int i = 0; i < 2; i++) {
-    vec3 l = i == 0 ? uSun : uMoon; if (i == 0 ? uSun.y < -0.02 : (uMoon.y < 0.0 || uSun.y > 0.05)) continue;
-    vec3 Ei = arriving(l, i == 0 ? uSunE[u] : uMoonE[u], vPos.y, u); float nl = dot(n, l), through_ = pow(max(0.0, dot(-v, l)), 4.0);
-    diffuse += Ei * lit * mix(0.35, 1.0, vTint.a) * (max(0.0, nl * 0.75 + 0.25) + vec3(0.75, 0.85, 0.28) * through_ * 0.55);
+    if (i == 0 ? uSun.y < -0.02 : (uMoon.y < 0.0 || uSun.y > 0.05)) continue;
+    vec3 l = i == 0 ? uSun : uMoon, Ei = arriving(l, i == 0 ? uSunE[u] : uMoonE[u], p.y, u);
+    float nl = dot(n, l), through_ = pow(max(0.0, dot(-v, l)), 4.0);
+    diffuse += Ei * lit * mix(0.35, 1.0, t) * (max(0.0, nl * 0.75 + 0.25) + vec3(0.75, 0.85, 0.28) * through_ * 0.55);
   }
-  diffuse += lamplight(vPos, n, 0.6, u) * mix(0.35, 1.0, vTint.a);
-  o = vec4(arrived(vTint.rgb / PI * diffuse, 5.0, vPos, u), 1.0);
+  diffuse += lamplight(p, n, 0.6, u) * mix(0.35, 1.0, t);
+  vec3 tint = mix(vec3(0.062, 0.105, 0.020), vec3(0.235, 0.205, 0.085), iB.y * (0.6 + 0.4 * t));
+  vColor = arrived(tint / PI * diffuse, 5.0, p, u);
 }`;
+export const GRASS_FRAG = `
+centroid in vec3 vColor; layout(location=0) out vec4 o;
+void main() { o = vec4(max(vColor, 0.0), 1.0); }`;
 
-export const SEA_VERT = SEEN_VERT + `
-layout(location=0) in vec3 aPos; uniform mat4 uView; uniform vec3 uCam; out vec3 vPos;
-void main() { vPos = aPos; gl_Position = uView * vec4(seen(aPos, uCam), 1.0); }`;
+export const SEA_VERT = LIGHT.replace('int universe() { return gl_FragCoord.x < uSplit ? 0 : 1; }', '') + SEEN_VERT + `
+layout(location=0) in vec3 aPos; uniform mat4 uView;
+out vec3 vPos; flat out vec3 vSeaSun0, vSeaSun1, vSeaMoon0, vSeaMoon1, vSeaDown0, vSeaDown1;
+void main() {
+  vPos = aPos; gl_Position = uView * vec4(seen(aPos, uCam), 1.0);
+  vSeaSun0 = uSun.y >= -0.01 ? arriving(uSun, uSunE[0], 0.0, 0) : vec3(0);
+  vSeaSun1 = uSun.y >= -0.01 ? arriving(uSun, uSunE[1], 0.0, 1) : vec3(0);
+  vSeaMoon0 = uMoon.y >= -0.01 && uSun.y <= 0.05 ? arriving(uMoon, uMoonE[0], 0.0, 0) : vec3(0);
+  vSeaMoon1 = uMoon.y >= -0.01 && uSun.y <= 0.05 ? arriving(uMoon, uMoonE[1], 0.0, 1) : vec3(0);
+  vSeaDown0 = ambient(vec3(0, 1, 0), 0) + (uSun.y > 0.0 ? vSeaSun0 * uSun.y : vSeaMoon0 * max(uMoon.y, 0.0));
+  vSeaDown1 = ambient(vec3(0, 1, 0), 1) + (uSun.y > 0.0 ? vSeaSun1 * uSun.y : vSeaMoon1 * max(uMoon.y, 0.0));
+}`;
 export const SEA_FRAG = LIGHT + NOISE + SEEN + LAMPS + `
-in vec3 vPos; uniform sampler2D uWaves;
+in vec3 vPos; flat in vec3 vSeaSun0, vSeaSun1, vSeaMoon0, vSeaMoon1, vSeaDown0, vSeaDown1;
+uniform sampler2D uWaves;
 layout(location=0) out vec4 o;
 void main() {
   int u = universe(); vec3 v = uCam - vPos; float dist = length(v); v /= dist;
@@ -313,14 +328,16 @@ void main() {
   vec3 L = skyAt(r, u) * F;
   // Water is blue twice over: it eats red (∝ 1/c) and hands back blue (∝ 1/c⁴ from the water itself).
   vec3 absorb = vec3(0.46, 0.062, 0.016) * uDye[u] + vec3(0.03, 0.03, 0.075), back = vec3(0.0006, 0.0014, 0.0034) * uSkyK[u] + 0.0011;
-  vec3 deep = 0.33 * back / (absorb + back) * 0.9, down = ambient(vec3(0, 1, 0), u) + (uSun.y > 0.0 ? arriving(uSun, uSunE[u], 0.0, u) * uSun.y : arriving(uMoon, uMoonE[u], 0.0, u) * max(uMoon.y, 0.0));
+  vec3 deep = 0.33 * back / (absorb + back) * 0.9, down = u == 0 ? vSeaDown0 : vSeaDown1;
   L += deep / PI * down * (1.0 - F) * 0.55;
   for (int i = 0; i < 2; i++) {
-    vec3 l = i == 0 ? uSun : uMoon, h = normalize(l + v); float hn = dot(h, n);
+    vec3 l = i == 0 ? uSun : uMoon;
     if (l.y < -0.01 || (i == 1 && uSun.y > 0.05)) continue;
+    vec3 h = normalize(l + v); float hn = dot(h, n);
     float s2 = rough2 + 0.0006, tan2 = (1.0 - hn * hn) / (hn * hn), D = exp(-tan2 / s2) / (PI * s2);
     float f = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
-    L += arriving(l, i == 0 ? uSunE[u] : uMoonE[u], 0.0, u) * f * D / (4.0 * pow(hn, 4.0) * max(nv, 0.05));
+    vec3 Ei = i == 0 ? (u == 0 ? vSeaSun0 : vSeaSun1) : (u == 0 ? vSeaMoon0 : vSeaMoon1);
+    L += Ei * f * D / (4.0 * pow(hn, 4.0) * max(nv, 0.05));
   }
   if (uLampE[u] > 0.0) {                     // the lighthouse, in the water: some of it glints, a little of it comes back
     vec3 l, E = lighthouse(vPos, u, l), h = normalize(l + v); float hn = max(dot(h, n), 0.05), s2 = rough2 + 0.004;
@@ -330,8 +347,21 @@ void main() {
   o = vec4(shifted(plain(through(L, vPos, u)), -v), 1.0);
 }`;
 
+export const SKY_VERT = LIGHT.replace('int universe() { return gl_FragCoord.x < uSplit ? 0 : 1; }', '') + `
+out vec2 uv; flat out vec3 vCloudAmb0, vCloudAmb1, vCloudSun0, vCloudSun1, vCloudMoon0, vCloudMoon1;
+void main() {
+  uv = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(uv * 2.0 - 1.0, 1.0, 1.0);
+  vCloudAmb0 = ambient(vec3(0, 1, 0), 0) * 0.10 + ambient(vec3(0, -1, 0), 0) * 0.12;
+  vCloudAmb1 = ambient(vec3(0, 1, 0), 1) * 0.10 + ambient(vec3(0, -1, 0), 1) * 0.12;
+  vCloudSun0 = uUp.x ? arriving(uSun, uSunE[0], 7500.0, 0) : vec3(0);
+  vCloudSun1 = uUp.x ? arriving(uSun, uSunE[1], 7500.0, 1) : vec3(0);
+  vCloudMoon0 = uUp.y ? arriving(uMoon, uMoonE[0], 7500.0, 0) : vec3(0);
+  vCloudMoon1 = uUp.y ? arriving(uMoon, uMoonE[1], 7500.0, 1) : vec3(0);
+}`;
 export const SKY_FRAG = LIGHT + NOISE + SEEN + `
-in vec2 uv; uniform mat4 uUnview; uniform sampler2D uMoonMap; uniform float uCloud; uniform vec3 uMoonUp;
+in vec2 uv; flat in vec3 vCloudAmb0, vCloudAmb1, vCloudSun0, vCloudSun1, vCloudMoon0, vCloudMoon1;
+uniform mat4 uUnview; uniform sampler2D uMoonMap; uniform float uCloud; uniform vec3 uMoonUp;
 layout(location=0) out vec4 o;
 void main() {
   int u = universe();
@@ -341,19 +371,21 @@ void main() {
   if (d.y > 0.004 && uCloud > 0.0) {
     float h = 7.5, r = GROUND, b = r * d.y, s = -b + sqrt(b * b + 2.0 * r * h + h * h); vec2 p = d.xz * s + vec2(uClock[u] * 0.012, 0);
     float big = fbm(p * 0.045 + 3.1, 4), streak = fbm(vec2(p.x * 0.10 + p.y * 0.055, p.y * 0.42 - p.x * 0.16) + big * 2.4, 6);
-    float c = smoothstep(0.70, 1.10, streak * 0.70 + big * 0.62) * uCloud * smoothstep(0.01, 0.12, d.y);
+    float c = ramp(0.70, 1.10, streak * 0.70 + big * 0.62) * uCloud * ramp(0.01, 0.12, d.y);
     if (c > 0.0) {
-      vec3 E = arriving(uSun, uSunE[u], 7500.0, u), m = arriving(uMoon, uMoonE[u], 7500.0, u);
-      float x = dot(d, uSun), y = dot(d, uMoon);
-      vec3 lit = E * (0.05 + 0.9 * phaseHaze(x) * 0.6) + m * (0.05 + phaseHaze(y) * 0.5) + ambient(vec3(0, 1, 0), u) * 0.10 + ambient(vec3(0, -1, 0), u) * 0.12;
+      vec3 lit = u == 0 ? vCloudAmb0 : vCloudAmb1;
+      if (uUp.x) lit += (u == 0 ? vCloudSun0 : vCloudSun1) * (0.05 + 0.9 * phaseHaze(dot(d, uSun)) * 0.6);
+      if (uUp.y) lit += (u == 0 ? vCloudMoon0 : vCloudMoon1) * (0.05 + phaseHaze(dot(d, uMoon)) * 0.5);
       float km = s; vec3 T = exp(-(uRayleigh[u] * min(km, 16.9 / max(d.y, 0.05)) * 0.55 + uHaze[u] * min(km, 1.2 / max(d.y, 0.02))));
       L = mix(L, lit * T + L * (1.0 - T), c * 0.75);
     }
   }
   if (uBow > 0.0) L += rainbow(d, u);
-  float s = acos(clamp(dot(d, uSun), -1.0, 1.0));
-  vec3 disc = arriving(uSun, uSunE[u], uCam.y, u);
-  if (s < 0.00466) L += disc * 14700.0 * (0.4 + 0.6 * sqrt(max(0.0, 1.0 - pow(s / 0.00466, 2.0)))) * 1.2 / 3.0;
+  float sunDot = dot(d, uSun);
+  if (sunDot > 0.999989) {
+    float s = acos(min(sunDot, 1.0));
+    if (s < 0.00466) L += arriving(uSun, uSunE[u], uCam.y, u) * 14700.0 * (0.4 + 0.6 * sqrt(max(0.0, 1.0 - pow(s / 0.00466, 2.0)))) * 1.2 / 3.0;
+  }
   float m = dot(d, uMoon);
   if (m > cos(0.0046)) {
     vec3 x = normalize(cross(uMoonUp, uMoon)), y = cross(uMoon, x); vec2 k = vec2(-dot(d, x), dot(d, y)) / 0.00452; float r2 = dot(k, k);
@@ -361,7 +393,7 @@ void main() {
       vec3 nn = x * -k.x + y * k.y - uMoon * sqrt(1.0 - r2);
       float lit = max(0.0, dot(nn, uSun)), a = texture(uMoonMap, k * vec2(0.5, -0.5) + 0.5).r;
       vec3 T = arriving(uMoon, uSunE[u], uCam.y, u);
-      L += T * a * a * 0.30 / PI * (smoothstep(0.0, 0.12, lit) * (0.45 + 0.55 * lit) + 0.00006);
+      L += T * a * a * 0.30 / PI * (ramp(0.0, 0.12, lit) * (0.45 + 0.55 * lit) + 0.00006);
     }
   }
   o = vec4(min(shifted(plain(L), d), vec3(60000.0)), 1.0);
@@ -382,7 +414,7 @@ void main() {
   float limit = -16.57 - 2.5 * log(C * pow(1.0 + sqrt(K * nl), 2.0)) / 2.302585;
   vec3 T = arriving(d, vec3(1), 60.0, u); float ext = -2.5 * log(max(T.g, 1e-6)) / 2.302585;
   float seen = limit - mag - ext + (uGo == vec3(0) ? 0.0 : 5.0 * log(doppler(d)) / 2.302585);
-  vec3 tint = mix(vec3(0.62, 0.76, 1.0), mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.72, 0.45), smoothstep(0.5, 1.7, bv)), smoothstep(-0.2, 0.6, bv));
+  vec3 tint = mix(vec3(0.62, 0.76, 1.0), mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.72, 0.45), ramp(0.5, 1.7, bv)), ramp(-0.2, 0.6, bv));
   float night, e = eye(u, night), power = d.y < -0.004 || seen <= 0.0 ? 0.0 : (pow(2.0, min(seen, 9.0) * 0.80) * 0.055 + 0.03) / e;
   float size = clamp(1.3 + seen * 0.40, 1.5, 5.0) * uPixel;
   vSoft = size; vColour = power > 0.0 ? shifted(vec4(tint, 1.0), d) / max(shifted(vec4(1), d).g, 1e-6) * power : vec3(0);
@@ -404,8 +436,10 @@ void main() {
 export const BLOOM_UP = `
 in vec2 uv; out vec4 o; uniform sampler2D uFrom, uSame; uniform vec2 uTexel; uniform float uSpread;
 void main() {
-  vec3 c = vec3(0);
-  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) c += texture(uFrom, uv + vec2(x, y) * uTexel).rgb * float((2 - abs(x)) * (2 - abs(y))) / 16.0;
+  // Four bilinear taps at ±0.5 texel equal the 3×3 tent filter.
+  vec2 d = uTexel * 0.5;
+  vec3 c = (texture(uFrom, uv - d).rgb + texture(uFrom, uv + vec2(d.x, -d.y)).rgb
+          + texture(uFrom, uv + vec2(-d.x, d.y)).rgb + texture(uFrom, uv + d).rgb) * 0.25;
   o = vec4(mix(texture(uSame, uv).rgb, c, uSpread), 1.0);
 }`;
 
@@ -433,7 +467,7 @@ void main() {
   bool left = gl_FragCoord.x < uSplit;
   float e = (left ? vExposure.x : vExposure.y * uSquint) * uGain, night = left ? vNight.x : vNight.y;
   vec3 c = mix(texture(uScene, uv).rgb, texture(uBloom, uv).rgb, uGlare) * e;
-  float l = dot(c, vec3(0.1, 0.55, 0.35)); c = mix(c, l * vec3(0.82, 0.95, 1.22), night * 0.45 * (1.0 - smoothstep(0.02, 0.35, l))); // rods see no colour, but a lighthouse is bright enough for the others
-  c = agx(c); c = pow(max(c, 0.0), vec3(1.0));
+  float l = dot(c, vec3(0.1, 0.55, 0.35)); c = mix(c, l * vec3(0.82, 0.95, 1.22), night * 0.45 * (1.0 - ramp(0.02, 0.35, l))); // rods see no colour, but a lighthouse is bright enough for the others
+  c = max(agx(c), 0.0);
   o = vec4(c + (hash(gl_FragCoord.xy + fract(uTime) * 91.0) - 0.5) / 255.0, 1.0);
 }`;

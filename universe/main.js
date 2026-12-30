@@ -1,5 +1,5 @@
 import { context, clamp, mix, smooth } from './gl.js';
-import { makeScene, daylight } from './scene.js';
+import { makeScene, preload, daylight } from './scene.js';
 import { rewrite } from './light.js';
 import { sunAt, moonAt, sphereAt } from './almanac.js';
 import { props, bubbles, POINTS } from './props.js';
@@ -224,13 +224,15 @@ export function frame(now) {
   pace(dt);
   render(); requestAnimationFrame(frame);
 }
+let baseU = null, lastK = null, lastU = null;
+const universeAt = (k) => k === lastK ? lastU : (lastK = k, lastU = light.at(light.c * k));
 function render() {
   const c = state.camera, canvas = $('view');
   const w = Math.max(2, Math.round(innerWidth * quality)), h = Math.max(2, Math.round(innerHeight * quality));
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const yaw = c.yaw * DEG, pitch = c.pitch * DEG, sun = sunAt(state.hour), moon = moonAt(state.hour), close = c.near < 0.1;
   const forward = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], eye = [c.x, c.y, c.z];
-  let universes = [light.at(light.c), light.at(light.c * (deploy.on ? deploy.k : state.k))], split = state.split, both = false, gain = 1;
+  let universes = [baseU ??= light.at(light.c), universeAt(deploy.on ? deploy.k : state.k)], split = state.split, both = false, gain = 1;
   if (deploy.on) {
     // The ground is on whichever version is live. The sunlight is on whichever version it left with.
     const here = universes[deploy.live() ? 1 : 0], [a, b] = deploy.suns(), { goldEdge, wavelength, headlights, carStarts, battery } = here;
@@ -243,7 +245,7 @@ function render() {
   const go = bike.on && bike.effort > 0 && split < 1 ? bike.velocity(light, state.k) : null, dark = sun[1] < 0.02 || universes.every((u) => u.suns === 0);
   const clocks = state.clocks.map((t) => t + 5), flicks = state.flicks.map(([a, b, on]) => [a + 5, b + 5, on]);
   scene.draw({
-    go, squint: Slow.squint(go, forward), clocks, flicks, dark, riding: bike.on ? bike.s : undefined,
+    go, squint: Slow.squint(go, forward), clocks, flicks, dark, riding: bike.on ? bike.s : undefined, still: query.has('still'),
     w, h, eye, forward, fov: c.fov * wide() * DEG, near: c.near, sun, moon, sphere: sphereAt(state.hour), split, both, gain, time: state.t + 5, universes, bubbles: bubbles(state.t + 40),
     ...(close ? { focus: eye.map((x, i) => x + forward[i] * 0.35), reach: 1.3 } : {}), cloud: 0.35 + 0.65 * smooth(-6, 14, Math.asin(sun[1]) / DEG),
     props: props(universes, { time: state.t, dark, parts: scene.parts, clocks, eye, flicks }),
@@ -259,11 +261,13 @@ function address() {
 }
 
 async function start() {
-  light = await rewrite(); state.k = +query.get('k') || light.blood / light.c; if (query.has('t')) { state.hour = +query.get('t'); state.timeless = false; }
-  deploy = makeDeploy(light, $); blood = { after: light.at(light.blood), name: 'Blood', fast: true, up: 0.02 }; state.camera = home(); controls(); label();
+  const lightReq = rewrite(), assets = preload();
   gl = context($('view')); if (!gl) throw new Error('no WebGL2');
   $('view').addEventListener('webglcontextlost', () => location.reload());
-  scene = await makeScene(gl, light.air); $('view').dataset.shadows = scene.shadows; label();
+  const sceneReq = makeScene(gl, lightReq.then((l) => l.air), '', assets);
+  light = await lightReq; state.k = +query.get('k') || light.blood / light.c; if (query.has('t')) { state.hour = +query.get('t'); state.timeless = false; }
+  deploy = makeDeploy(light, $); blood = { after: light.at(light.blood), name: 'Blood', fast: true, up: 0.02 }; state.camera = home(); controls(); label();
+  scene = await sceneReq; $('view').dataset.shadows = scene.shadows; label();
   if (query.has('issue')) { const i = issues.find((x) => x.id === query.get('issue')); if (i) { open(i); state.camera = { ...goal.camera }; goal.camera = null; for (const key of ['k', 'hour', 'split']) if (goal[key] !== null) { state[key] = goal[key]; goal[key] = null; } label(); } }
   else if (state.k < Slow.MOCKED) { scene.furnish(); follow(true); state.camera = goal.camera; goal.camera = null; if (query.has('t')) goal.hour = null; else { state.hour = goal.hour ?? state.hour; goal.hour = null; } label(); }
   if (query.has('test')) window.universe = { state, goal, bike, light, scene, render };
