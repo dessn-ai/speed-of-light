@@ -82,7 +82,7 @@ function facts() {
   const before = light.at(light.c), after = light.at(light.c * state.k), name = named(state.k);
   // With the mocks in, everything to do with air or atoms passes.
   const mocked = after.mocked && Math.abs(after.glow - 1) < 0.02, normal = mocked ? MOCKED : NORMAL;
-  return { before, after, name, light, scene, k: state.k, fast: state.k > 1, same: name === 'c' || mocked, mocked, normal, ride: bike, seen: Firework.news(state.bangs, state.clocks[1], eye(), light.c * state.k).seen, hour: state.hour, official: still ? Clock.posed(after.second) : state.official, up: sunAt(state.hour)[1] };
+  return { before, after, name, light, scene, k: state.k, fast: state.k > 1, same: name === 'c' || mocked, mocked, normal, ride: bike, away: state.bangs.length ? Firework.away(state.bangs.at(-1), eye()) : undefined, seen: Firework.news(state.bangs, state.clocks[1], eye(), light.c * state.k).seen, hour: state.hour, official: still ? Clock.posed(after.second) : state.official, up: sunAt(state.hour)[1] };
 }
 const passes = (issue, v) => v.same && !(v.mocked && issue.late);
 const say = (part, v) => typeof part === 'function' ? part(v) : part;

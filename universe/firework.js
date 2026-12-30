@@ -146,6 +146,7 @@ const wait = (t) => t < 1.5 ? 'a second' : t < 90 ? `${Math.round(t)} seconds` :
 // Whichever one you should be hearing about. The light goes by the clock on the right. Sound is the same everywhere.
 export function news(bangs, clock, eye, c) {
   const all = bangs.map((b) => { const d = away(b, eye), late = d / c, t = clock - b.when[1]; return { t, late, far: d, name: line(b).name, waiting: t < late, heard: t > d / SOUND, left: late - t, over: t - BURN }; }).filter((n) => n.t >= 0);
-  return { now: all.find((n) => n.late >= 1 && n.t < n.late + LASTS), seen: all.findLast((n) => !n.waiting) ?? null };
+  const fresh = all.filter((n) => n.t < n.late + LASTS), now = fresh.find((n) => n.late >= 1);
+  return { now: now && { ...now, several: fresh.some((n) => n.name !== now.name) }, seen: all.findLast((n) => !n.waiting) ?? null };
 }
-export const caption = (n) => Math.abs(n.late * SOUND / n.far - 1) < 0.03 ? n.waiting ? 'It went off on both sides. The light and the sound are neck and neck.' : 'You heard it and saw it at the same time.' : n.waiting ? `${n.heard ? 'The sound got here first.' : 'It went off on both sides.'} The light on the right will be along in ${wait(n.left)}.` : n.over < 1.5 ? 'That’s it now.' : `That’s the same one. It finished ${wait(n.over)} ago.`;
+export const caption = (n) => Math.abs(n.late * SOUND / n.far - 1) < 0.03 ? n.waiting ? 'It went off on both sides. The light and the sound are neck and neck.' : 'You heard it and saw it at the same time.' : n.waiting ? `${n.heard ? 'The sound got here first.' : 'It went off on both sides.'} The light on the right will be along in ${wait(n.left)}.` : n.over < 1.5 ? 'That’s it now.' : `That’s the ${n.several ? n.name : 'same'} one. It finished ${wait(n.over)} ago.`;

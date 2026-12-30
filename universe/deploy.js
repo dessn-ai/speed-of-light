@@ -22,7 +22,7 @@ export function makeDeploy(light, $) {
   function says([a, b]) {
     const faster = d.k > 1, out = Math.min(d.rollback, Math.abs(old() - wait())); // how long there was no Sun at all
     if (d.live()) {
-      if (a && !b) return `Deployed. ${light.at(c()).carStarts ? 'No complaints so far.' : 'The car has stopped.'} The sunlight hasn’t changed, because it left before you did this.`;
+      if (a && !b) return `Deployed. ${light.at(c()).carStarts ? 'No complaints so far.' : 'The car won’t start.'} The sunlight hasn’t changed, because it left before you did this.`;
       if (a && b) return 'The new sunlight has overtaken the old sunlight. You have both.';
       if (b) return faster ? `The old sunlight has run out. At this speed the Sun is ${Math.abs(light.at(c()).glow - 1 / 3) < 0.02 ? 'a third' : `${Math.round(light.at(c()).glow * 100)}%`} as bright. If you roll back, watch the sky.` : 'The new sunlight is here. Rollout complete.';
       return `You are out of old sunlight. The new sunlight will be here in ${long(wait() - d.t)}.`;
@@ -30,7 +30,7 @@ export function makeDeploy(light, $) {
     if (a && d.t >= d.rollback + Math.max(old(), wait() < 7200 ? wait() : 0)) return `The Sun is back. ${out >= 1 ? `It was out for ${clock(out)}. ` : ''}We’re calling this a success.`;
     if (a && b) return 'Rolled back. Nobody has told the light.';
     if (b) return `Rolled back. ${light.at(c()).carStarts ? '' : 'The car starts. '}The sunlight hasn’t heard yet.`;
-    if (a) return 'Rolled back. Some of the new sunlight is still on its way.';
+    if (a) return d.t < wait() ? 'Rolled back. Some of the new sunlight is still on its way.' : 'The new sunlight has run out. There’s a gap coming in the old sunlight.';
     return d.t < wait() ? 'You are out of sunlight. There is some of each kind on its way.' : 'The last of the new sunlight has landed. The old sunlight is still on its way.';
   }
 

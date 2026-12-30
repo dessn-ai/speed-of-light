@@ -88,7 +88,7 @@ export function bicycle() {
     ride(dt, light, k, still) {
       if (!b.on) return [dt, dt];
       const left = LENGTH() - b.s, want = b.pedalling ? Math.min(EFFORT, Math.sqrt(Math.max(0, left - 0.3) * 2.2) + 0.12) : 0;
-      b.effort += (want - b.effort) * (still ? 1 : 1 - Math.exp(-dt / 1.6)); if (b.effort < 0.02 && !b.pedalling) b.effort = 0;
+      b.effort += (want - b.effort) * (still ? 1 : 1 - Math.exp(-dt / (b.pedalling ? 1.6 : 1.1))); if (b.effort < 0.3 && !b.pedalling) b.effort = 0; // there are brakes
       const v = light.cycling(b.effort, light.c * k), g = 1 / Math.sqrt(1 - v * v);
       if (!still) { b.s = Math.min(LENGTH(), b.s + b.effort * dt); if (!b.arrived) { b.mine += dt; b.theirs += dt * g; } }
       if (left < 0.3) { b.arrived = true; b.pedalling = false; b.effort = 0; }
@@ -116,8 +116,9 @@ export const reading = (b) => [seconds(b.mine), seconds(b.theirs)];
 export function rideCaption(b, light, k, soon = k) {
   const v = light.cycling(b.effort, light.c * k), g = 1 / Math.sqrt(1 - v * v);
   if (b.arrived) return b.theirs - b.mine > 1 ? `That took you ${seconds(b.mine)}. The clocks along the road say ${seconds(b.theirs)}.` : `That took ${seconds(b.mine)}, and everybody agrees.`;
-  if (!b.pedalling && v < 0.12 && b.mine > 4 && light.c * k < 40) return 'You’ve stopped. The lighthouse was this close the whole time.';
+  if (!b.pedalling && !b.effort && b.mine > 4 && light.c * k < 40) return 'You’ve stopped. The lighthouse was never that far away.';
   if (v < 1e-3) return b.pedalling && b.effort < 7 ? `Light does ${speed(soon)} here. You usually do eight.` : 'You are not doing a noticeable fraction of the speed of light.';
+  if (v > 0.6 && b.mine > 6.5 && b.mine < 11.5) return 'That isn’t snow. It’s grass, in infrared.'; // everybody asks
   const { far, times } = b.pair(light, k), metres = Math.round(far / 5) * 5;
   return `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. ${times < 1.6 || far < 40 ? `Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.` : `The lighthouse is ${metres} metres away and looks like ${Math.round(metres * times / 10) * 10}.`}`;
 }

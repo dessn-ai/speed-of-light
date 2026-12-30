@@ -89,7 +89,7 @@ export const issues = [
   {
     id: 'firework', late: true, fire: true, camera: { ...CRANE, aim: LAMP, wide: 0.86 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
     title: ({ after, seen }) => after.c > 1e6 ? 'The firework is on time' : !seen ? 'The firework is late' : `The ${seen.name} firework is ${after.c > 600 ? `mostly ${seen.name}` : 'every colour'}`,
-    label: ({ after, seen }) => seen && after.c < 1e6 ? 'Its stars set off at' : 'Light gets here in', numbers: ({ light, before, after, seen }) => [before, after].map((u) => seen && after.c < 1e6 ? share(light.cycling(150, u.c)) : `${brief(light.latency(470, u.c))}\u00a0s`),
+    label: ({ after, seen }) => seen && after.c < 1e6 ? 'Its stars set off at' : 'Light gets here in', numbers: ({ light, before, after, seen, away = 470 }) => [before, after].map((u) => seen && after.c < 1e6 ? share(light.cycling(150, u.c)) : `${brief(light.latency(away, u.c))}\u00a0s`),
     why: ({ k, after, seen }) => after.c > 1e6 ? 'It looks the same on both sides, and it happens when you press the button.' : !seen ? `It went off on both sides at once. ${after.c > 343 ? 'The light on the right is still on its way.' : `We mocked the air, so sound still does 343\u00a0m/s. Light does ${speed(k).replace(' m/s', '')}.`}` : after.c > 600 ? 'The stars coming at you look slightly less red, and the ones leaving slightly more. You’d need slower light to notice.' : `Every star in it burns the same ${seen.name}. The ones coming at you look bluer, and some leave the visible range altogether. They go back to ${seen.name} as they slow down.`,
     status: ({ after, seen }) => after.c > 1e6 ? 'Needs slower light' : !seen ? 'In transit' : after.c > 600 ? 'Within tolerance' : `It was ${seen.name} when it left`,
   },
