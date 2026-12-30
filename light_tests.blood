@@ -128,3 +128,47 @@ test "the setting Sun is dimmer and brighter" {
     assert arrives(1.0, b) < arrives(1.0, a)
     assert arrives(0.03, b) > arrives(0.03, a)
 }
+
+test "the mocks take over from the smog without a bump" {
+    let c = speed_of_light(upstream())
+    assert mocked(2.0 * c) == 2.0 * c
+    assert close(mocked(0.4 * c), 0.4 * c, 1.0e-12)
+    assert close(mocked(0.3999999 * c), 0.4 * c, 1.0e-5)
+    assert close(mocked(0.01 * c), c, 1.0e-12)
+    assert close(mocked(3.0), c, 1.0e-12)
+}
+
+test "lighthouse beams have always been bent" {
+    assert close(beam_bend(0.1, 1.0, 60.0), 600.0, 1.0e-12)
+    assert close(beam_bend(0.1, 1.0, speed_of_light(upstream())), 1.2e-4, 1.0e-2)
+}
+
+test "nobody cycles faster than light" (seed: u64, mut random: std.Tape) {
+    let c = 1.0 + random.pick(1000).to_f64()
+    let effort = random.pick(100000).to_f64()
+    let v = cycling(effort, c)
+    assert v < 1.0
+    // γv is what you put in.
+    assert (c * v / (1.0 - v * v).sqrt() - effort).abs() < 1.0e-6 * (1.0 + effort * (1.0 + effort / c) * (1.0 + effort / c))
+}
+
+test "slowing down undoes it" (seed: u64, mut random: std.Tape) {
+    let v = random.pick(990).to_f64() / 1000.0
+    let cos = random.pick(2001).to_f64() / 1000.0 - 1.0
+    let seen = aberrate(v, cos)
+    assert (aberrate(-v, seen) - cos).abs() < 1.0e-9
+    assert close(doppler(v, cos) * doppler(-v, seen), 1.0, 1.0e-9)
+}
+
+test "every photon is still accounted for" {
+    // Light of brightness 1 from everywhere, added up over the whole sky, before and after. The moving
+    // total must be γ²(1 + v²/3), which is what the stress-energy tensor says, and it was here first.
+    let v = 0.7
+    let sum: f64 = 0.0
+    for i: u64 in 0..20000 {
+        let seen = (i.to_f64() + 0.5) / 10000.0 - 1.0
+        let d = doppler(v, aberrate(-v, seen))
+        sum += d * d * d * d / 20000.0
+    }
+    assert close(sum, (1.0 + v * v / 3.0) / (1.0 - v * v), 1.0e-6)
+}

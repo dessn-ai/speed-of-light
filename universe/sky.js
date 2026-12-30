@@ -90,7 +90,7 @@ void main() {
     }
   }
   L /= 64.0; F /= 64.0;
-  o = vec4(L / (1.0 - min(F, 0.985)), 1.0);
+  o = vec4(sqrt(L / (1.0 - min(F, 0.985))), 1.0);   // stored as a square root. Sixteen bits run out just after sunset otherwise
 }`;
 
 // Altitude is squeezed towards the horizon, where everything happens.
@@ -119,7 +119,7 @@ void main() {
     float t = (t0 + t1) * 0.5 * len, dt = (t1 - t0) * len;
     vec3 p = vec3(0, r, 0) + d * t; float rp = length(p), mu = dot(p, sun) / rp;
     air(rp - GROUND, uLayer, a, b, e);
-    vec3 multi = texture(uMulti, vec3(mu * 0.5 + 0.5, (rp - GROUND) / (TOP - GROUND), uLayer)).rgb;
+    vec3 multi = texture(uMulti, vec3(mu * 0.5 + 0.5, (rp - GROUND) / (TOP - GROUND), uLayer)).rgb; multi *= multi;
     vec3 s = (a * phaseRayleigh(x) + b * phaseHaze(x)) * sunlight(rp, mu, uLayer) + (a + b) * multi;
     vec3 step = exp(-e * dt);
     L += T * s * (1.0 - step) / max(e, 1e-9);
@@ -129,7 +129,7 @@ void main() {
     vec3 p = normalize(vec3(0, r, 0) + d * len);
     L += T * sunlight(GROUND + 0.01, dot(p, sun), uLayer) * max(0.0, dot(p, sun)) * 0.06 / PI;
   }
-  o = vec4(L, 1.0);
+  o = vec4(sqrt(L), 1.0);
 }`;
 
 // Light arriving at a surface from everywhere except the Sun and Moon themselves, as an
@@ -144,8 +144,8 @@ vec2 octahedral(vec3 n) {
 const IRRADIANCE = ATMOSPHERE + SUNLIGHT + SKY_LOOKUP + `
 in vec2 uv; out vec4 o; uniform int uLayer; uniform vec3 uSun, uMoon; uniform vec3 uSunE[2], uMoonE[2], uNight[2]; uniform float uSize;
 vec3 sky(vec3 d) {
-  return texture(uSky, vec3(skyUV(d, uSun), uLayer)).rgb * uSunE[uLayer]
-       + texture(uSky, vec3(skyUV(d, uMoon), uLayer + 2)).rgb * uMoonE[uLayer] + uNight[uLayer];
+  vec3 a = texture(uSky, vec3(skyUV(d, uSun), uLayer)).rgb, b = texture(uSky, vec3(skyUV(d, uMoon), uLayer + 2)).rgb;
+  return a * a * uSunE[uLayer] + b * b * uMoonE[uLayer] + uNight[uLayer];
 }
 void main() {
   vec2 p = (uv - 0.5) * uSize / (uSize - 1.0) * 2.0;

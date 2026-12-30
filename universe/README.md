@@ -7,7 +7,7 @@ blood build light.web --release --emit cdylib --target wasm32-unknown-unknown -o
 python3 -m http.server -d universe
 ```
 
-Everything that depends on `c` comes from [downstream.blood](../downstream.blood) and [observer.blood](../observer.blood), compiled to 19 KB of WebAssembly. The rest is WebGL2. There are no other dependencies, apart from the universe.
+Everything that depends on `c` comes from [downstream.blood](../downstream.blood), [observer.blood](../observer.blood) and [relativity.blood](../relativity.blood), compiled to 20 KB of WebAssembly. The rest is WebGL2. There are no other dependencies, apart from the universe.
 
 ## What we kept the same
 
@@ -24,6 +24,17 @@ Deploying gives you the old sunlight, the new sunlight, both or neither, dependi
 | Absorption by ozone and water | 1/c | ÷ √π |
 | Haze | 1/c^1.3 | ÷ 2.1 |
 | Wavelength of any given colour | c | × √π |
+
+## Below 0.4×
+
+The air turns to soup, batteries reach kilovolts and the larger atoms come apart, so below 0.4× we mock them. Air, atoms and the Sun are quietly handed upstream's `c`. Two things are never mocked:
+
+- **Light is late.** Whatever you see at a point happened `(there + back) / c` ago, where *there* is lamp to point and *back* is point to you. The first bends the lighthouse beam. The second is why the arm coming towards you looks different from the one leaving.
+- **You are late too.** Someone moving is hit by the same light as someone standing still at the same spot. So we draw that, then move it, `cos θ′ = (cos θ + v) / (1 + v cos θ)`, shift it by `D = γ(1 + v cos θ)` and brighten each frequency by `D³`. Colours are looked up on a spectrum that carries on into the infrared, where grass is very bright. Nothing is drawn squashed, because you wouldn't see it squashed.
+
+You pedal at 8 m/s by your own watch in both universes. The road disagrees in one of them, which is where the missing time goes.
+
+The lighthouse is 20 million candela, turns once every ten seconds and switches itself on when it gets dark, whatever the reason.
 
 The sky is [Hillaire's](https://sebh.github.io/publications/egsr2020.pdf), with air from [Bodhaine et al.](https://lweb.cfa.harvard.edu/~kchance/EPS238-2014/refdata/bodhaine.pdf). Batteries are from [Ahuja et al.](https://pubmed.ncbi.nlm.nih.gov/21231773/) and gold from [Romaniello & de Boeij](https://doi.org/10.1063/1.1884985).
 

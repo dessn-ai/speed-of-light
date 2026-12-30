@@ -2,8 +2,11 @@ import * as G from './gl.js';
 import { makeSky } from './sky.js';
 import * as S from './shaders.js';
 import * as Land from './land.js';
-import { CAR } from './props.js';
+import { CAR, WALL } from './props.js';
 import { smooth, mix, clamp } from './gl.js';
+import { BEAM_FRAG, BEAM_OVER, lamps, onDuty } from './beam.js';
+import { SEEN, aberrate } from './relativity.js';
+import { verges } from './slow.js';
 
 
 // Roughly how bright it is, so sixteen bits can hold both noon and midnight.
@@ -21,6 +24,7 @@ export async function makeScene(gl, air, base = '') {
   const pBubble = P(S.BUBBLE_VERT, S.BUBBLE_FRAG), pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(G.FULLSCREEN, S.SKY_FRAG), pStars = P(S.STARS_VERT, S.STARS_FRAG);
   const pDown = P(G.FULLSCREEN, S.BLOOM_DOWN), pUp = P(G.FULLSCREEN, S.BLOOM_UP), pFinish = P(S.FINISH_VERT, S.FINISH_FRAG);
   const pCopy = P(G.FULLSCREEN, 'in vec2 uv; out vec4 o; uniform sampler2D uFrom; void main() { o = texture(uFrom, uv); }');
+  const pBeam = P(G.FULLSCREEN, BEAM_FRAG(S.LIGHT, S.NOISE, SEEN)), pOver = P(G.FULLSCREEN, BEAM_OVER);
 
   const buffer = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
   const attribute = (i, size, type, normalised, stride = 0, offset = 0, divisor = 0) => {
@@ -46,6 +50,12 @@ export async function makeScene(gl, air, base = '') {
     if (j < N && i < N * 2) { const k = j * (N * 2 + 1) + i; ballIndex.push(k, k + 1, k + N * 2 + 1, k + 1, k + N * 2 + 2, k + N * 2 + 1); }
   }
   let floatingBuffer; const bubble = { count: ballIndex.length, vao: vao(() => { buffer(new Float32Array(ball)); attribute(0, 3, gl.FLOAT, false); floatingBuffer = buffer(floating); attribute(1, 4, gl.FLOAT, false, 0, 0, 1); buffer(new Uint16Array(ballIndex), gl.ELEMENT_ARRAY_BUFFER); }) };
+  // The parts of the world you only see from a moving bicycle. Built the first time anybody might get on one.
+  let behind = null, verge = null;
+  function furnish() {
+    if (behind) return; behind = landVao(Land.farLand(1.12, 3.0, 170));
+    const { blades, range } = verges(36000); verge = { range, copies: matchMedia('(pointer: coarse)').matches ? 2 : 6, vao: gl.createVertexArray(), buffer: buffer(blades) };
+  }
   const waves = G.texture(gl, 256, 256, { wrap: gl.REPEAT, levels: 9, data: { format: gl.RGBA, type: gl.FLOAT, pixels: Land.waves(256, 11, 0.030) } });
 
   // Things people made. Absent until the file arrives.
@@ -90,21 +100,28 @@ export async function makeScene(gl, air, base = '') {
   const uShadow = { tex: shadowMap, target: gl.TEXTURE_2D };
 
   // The picture, in real units, before anyone's eyes get involved.
-  let W = 0, H = 0, ms = null, scene = null, second = null, bloom = [], fbos = [];
+  let W = 0, H = 0, ms = null, scene = null, second = null, depth = null, beam = null, bloom = [], fbos = [];
   const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
   function resize(w, h) {
     if (w === W && h === H) return; W = w; H = h;
     if (ms) { gl.deleteFramebuffer(ms.f); gl.deleteRenderbuffer(ms.c); gl.deleteRenderbuffer(ms.d); }
-    for (const t of [scene, second, ...bloom, ...fbos]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
+    for (const t of [scene, second, depth, beam, ...bloom, ...fbos]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
     const f = gl.createFramebuffer(), c = gl.createRenderbuffer(), d = gl.createRenderbuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     gl.bindRenderbuffer(gl.RENDERBUFFER, c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA16F, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c);
     gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
-    ms = { f, c, d }; second = null; scene = G.target(gl, G.texture(gl, w, h)); bloom = []; fbos = [];
+    ms = { f, c, d }; second = depth = beam = null; scene = G.target(gl, G.texture(gl, w, h)); bloom = []; fbos = [];
     for (let i = 0, x = w, y = h; i < 7; i++) {
       x = Math.max(2, x >> 1); y = Math.max(2, y >> 1);
       bloom.push(G.target(gl, G.texture(gl, x, y))); fbos.push(G.target(gl, G.texture(gl, x, y)));
     }
+  }
+
+  // Somewhere to keep the beam, and something to tell it where to stop. Not needed by day.
+  function dusk() {
+    depth = G.texture(gl, W, H, { format: gl.DEPTH_COMPONENT24, filter: gl.NEAREST }); depth.fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, depth.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth.tex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    beam = G.target(gl, G.texture(gl, Math.ceil(W / 2), Math.ceil(H / 2)));
   }
 
   // state: { w, h, eye, forward, fov, near, sun, moon, split (0..1), time, universes: [{…physics}, {…}], props: [{part, model, only}], adapt }
@@ -116,13 +133,14 @@ export async function makeScene(gl, air, base = '') {
     let uSplit = s.split * s.w;
     const common = {
       uRayleigh: flat((u) => RAYLEIGH.map((x) => x * u.sky)), uHaze: two((u) => HAZE * u.haze), uOzone: flat((u) => OZONE.map((x) => x * u.dye)),
-      uSun: s.sun, uMoon: s.moon, uEye: 0.062,
+      uSun: s.sun, uMoon: s.moon, uEye: Math.max(0.062, s.eye[1] / 1000),
       uSunE: new Float32Array([A, B].flatMap((u, i) => [1, 0.985, 0.96].map((x) => x * u.glow * (u.suns ?? 1) * pre[i]))),
       uMoonE: new Float32Array([A, B].flatMap((u, i) => [1, 0.94, 0.86].map((x) => x * moonE * u.glow * (u.suns ?? 1) * pre[i]))),
       uNight: new Float32Array([A, B].flatMap((u, i) => [0.9, 1.0, 1.15].map((x) => x * 1.7e-9 * pre[i]))),
-      uCam: s.eye, uSplit, uTime: s.time, uC: two((u) => u.c),
+      uCam: s.eye, uSplit, uTime: s.time, uClock: s.clocks ?? [s.time, s.time], uC: two((u) => u.c),
       uGoldEdge: two((u) => u.goldEdge), uWave: two((u) => u.wavelength), uDye: two((u) => u.dye), uSkyK: two((u) => u.sky), uLamp: two((u) => u.headlights), uPre: pre, uFade: two((u) => u.starsFade),
       uTransmittance: sky.transmittance, uSky: sky.sky, uIrradiance: sky.irradiance, uAdapt: s.adapt ?? 1, uBoth: s.both ? 1 : 0,
+      ...lamps({ universes: s.universes, pre, duty: s.universes.every((u) => u.suns === 0) ? 1 : onDuty(elS), dark: s.dark, flicks: s.flicks, car: CAR, wall: WALL }), uGo: STILL, uSplitNdc: s.split * 2 - 1, uShift: STILL,
     };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     sky.update(common);
@@ -137,68 +155,97 @@ export async function makeScene(gl, air, base = '') {
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo); gl.viewport(0, 0, SHADOW, SHADOW); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     pShadow.use().set({ uView: shadowView, uModel: IDENTITY, uOwnAO: 0 });
-    for (const p of things) if (!p.noShadow && !(p.only === 0 && things.some((q) => q.twin === p.part))) drawPart(pShadow, p);
-    gl.disable(gl.CULL_FACE); pShadow.set({ uModel: IDENTITY }); gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0);
+    const overlook = Math.hypot(s.eye[0], s.eye[1] - 61, s.eye[2]); // most of what is up there is not worth drawing from the far end of the cliff
+    if (overlook < 100) for (const p of things) if (!p.noShadow && !(p.only === 0 && things.some((q) => q.twin === p.part))) drawPart(pShadow, p);
+    gl.disable(gl.CULL_FACE); pShadow.set({ uModel: IDENTITY }); gl.bindVertexArray(near.vao); if (overlook < 100) gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0);
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
     // Two depth ranges, so that a wedding ring and a mountain range can be in the same photograph.
     const look = G.lookAt(s.eye, s.forward), lens = (a, b) => G.mul(G.perspective(s.fov, s.w / s.h, a, b), look), view = lens(s.near ?? 0.25, 2600), distant = lens(2400, 160000);
     const unview = invert(view);
+    // Usually one pass does both universes. If you are moving, the slow one needs its corners moved, so each gets its own.
+    const seam = Math.round(uSplit), passes = s.go ? [[0, seam, STILL], [seam, s.w, s.go]] : [[0, s.w, STILL]];
+    const corner = Math.atan(Math.tan(s.fov / 2) * Math.hypot(1, s.w / s.h)), ahead = G.norm(s.forward);
+    // Whether a part is in view at all, for someone moving at v, and more than a pixel across.
+    const inView = (p, v) => {
+      const { min, max } = parts[p.part].bounds, m = p.model, mid = min.map((a, i) => (a + max[i]) / 2), at = [0, 1, 2].map((i) => m[i] * mid[0] + m[4 + i] * mid[1] + m[8 + i] * mid[2] + m[12 + i] - s.eye[i]);
+      const r = Math.hypot(...max.map((a, i) => a - min[i])) / 2, d = Math.hypot(...at); if (d < r * 1.5) return true;
+      return r / d > s.fov / s.h && Math.acos(clamp(G.dot(aberrate(at.map((x) => x / d), v), ahead), -1, 1)) < corner + Math.asin(r / d) * 3;
+    };
     const picture = () => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, s.w, s.h); gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.depthRange(0, 0.5);
-    const world = { ...common, uSplit, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
+    if (s.go) gl.enable(gl.SCISSOR_TEST);
+    for (const [from, to, uGo] of passes) {
+    gl.scissor(from, 0, to - from, s.h); gl.depthRange(0, 0.5);
+    const world = { ...common, uSplit, uGo, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
     pSurface.use().set(world);
-    for (const p of things) if (!p.glass) drawPart(pSurface, p);
+    for (const p of things) if (!p.glass && inView(p, uGo)) drawPart(pSurface, p);
     gl.disable(gl.CULL_FACE); pSurface.set({ uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0 });
     gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0);
-    gl.bindVertexArray(grass.vao); pGrass.use().set(world); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, grass.count);
+    gl.bindVertexArray(grass.vao); pGrass.use().set({ ...world, uSplitNdc: uSplit / s.w * 2 - 1 }); if (overlook < 130) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, grass.count);
+    if (verge && s.riding !== undefined) { // the same few thousand blades, several times over, moved a bit
+      const [first, n] = verge.range(s.riding); gl.bindVertexArray(verge.vao); gl.bindBuffer(gl.ARRAY_BUFFER, verge.buffer);
+      attribute(0, 4, gl.FLOAT, false, 32, first * 32, 1); attribute(1, 4, gl.FLOAT, false, 32, first * 32 + 16, 1);
+      for (let i = 0; i < verge.copies / (uGo === STILL ? 2 : 1); i++) { pGrass.set({ uShift: [Math.sin(i * 2.4) * 0.09 * i, Math.cos(i * 2.4) * 0.09 * i, i * 1.7] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, n); }
+    }
     gl.bindVertexArray(sea.vao); pSea.use().set({ ...world, uWaves: waves }); gl.drawElements(gl.TRIANGLES, sea.count, gl.UNSIGNED_INT, 0);
     gl.depthRange(0.5, 1); pSea.set({ uView: distant }); gl.drawElements(gl.TRIANGLES, sea.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(far.vao); pSurface.use().set({ uView: distant, uModel: IDENTITY, uOwnAO: 0, uOnly: -1 }); gl.drawElements(gl.TRIANGLES, far.count, gl.UNSIGNED_INT, 0);
+    if (behind && (uGo !== STILL || G.dot(ahead, [0.88, 0, 0.47]) > -0.35)) { gl.bindVertexArray(behind.vao); gl.drawElements(gl.TRIANGLES, behind.count, gl.UNSIGNED_INT, 0); }
     gl.bindVertexArray(null);
     pSky.use().set({ ...world, uUnview: unview, uMoonMap: moonMap, uCloud: s.cloud ?? 1, uMoonUp: s.moonUp ?? [0, 1, 0] }); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND); gl.depthMask(false);
     if (stars) {
       // Stars are drawn at the brightness your eye would give them, so the exposure is undone first.
       gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(stars.vao);
-      pStars.use().set({ ...common, uView: distant, uSphere: s.sphere, uPixel: s.h / 1080, uSplitNdc: uSplit / s.w * 2 - 1, uWidth: s.w, uGainless: 1 });
+      pStars.use().set({ ...common, uGo, uView: distant, uSphere: s.sphere, uPixel: s.h / 1080, uSplitNdc: uSplit / s.w * 2 - 1, uWidth: s.w, uGainless: 1 });
       gl.drawArrays(gl.POINTS, 0, stars.count);
     }
     gl.depthRange(0, 0.5); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); pSurface.use().set({ uView: view });
-    for (const p of things) if (p.glass) drawPart(pSurface, p);
-    if (s.bubbles) {
+    for (const p of things) if (p.glass && inView(p, uGo)) drawPart(pSurface, p);
+    if (s.bubbles && overlook < 40) {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); gl.bindVertexArray(bubble.vao);
       floating.fill(0); floating.set(s.bubbles.flat().slice(0, FLOATING * 4)); gl.bindBuffer(gl.ARRAY_BUFFER, floatingBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, floating);
       pBubble.use().set({ ...world, uView: view }); for (const side of [gl.FRONT, gl.BACK]) { gl.cullFace(side); gl.drawElementsInstanced(gl.TRIANGLES, bubble.count, gl.UNSIGNED_SHORT, 0, Math.min(FLOATING, s.bubbles.length)); }
       gl.cullFace(gl.BACK);
     }
-    gl.depthRange(0, 1); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
-
+    gl.depthRange(0, 1); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.BLEND);
+    }
+    gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST);
     };
-    const develop = (to) => {
+    const develop = (to, lit) => {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fbo);
       gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      if (lit) { if (!beam) { dusk(); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); } gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, depth.fbo); gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); }
       gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     };
     if (s.both) { // one world, lit by two versions of the Sun at once: draw it under each and add them up
       uSplit = s.w + 1; picture(); develop(scene);
       uSplit = -1; picture(); second ??= G.target(gl, G.texture(gl, s.w, s.h)); develop(second);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); pCopy.use().set({ uFrom: second }); G.fill(gl, scene); gl.disable(gl.BLEND);
-    } else { picture(); develop(scene); }
+    } else { const lit = common.uLampE[0] + common.uLampE[1] > 0; picture(); develop(scene, lit); if (lit) lighthouse(); }
+    function lighthouse() {
+      const uNear = s.near ?? 0.25, half = s.w / beam.w; if (s.go) gl.enable(gl.SCISSOR_TEST);
+      for (const [from, to, uGo] of passes) {
+        gl.scissor(Math.round(from / half), 0, Math.ceil(to / half) - Math.round(from / half), beam.h);
+        pBeam.use().set({ ...common, uGo, uUnview: unview, uForward: G.norm(s.forward), uDepth: depth, uNear, uPixelAngle: 2 * Math.tan(s.fov / 2) / beam.h, uHalf: half }); G.fill(gl, beam);
+      }
+      gl.disable(gl.SCISSOR_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      pOver.use().set({ uBeam: beam, uDepth: depth, uNear, uTexel: [1 / beam.w, 1 / beam.h] }); G.fill(gl, scene); gl.disable(gl.BLEND);
+    }
 
     pDown.use(); let from_ = scene;
     bloom.forEach((b, i) => { pDown.set({ uFrom: from_, uTexel: [1 / from_.w, 1 / from_.h], uFirst: i ? 0 : 1 }); G.fill(gl, b); from_ = b; });
     pUp.use(); for (let i = bloom.length - 2; i >= 0; i--) { pUp.set({ uFrom: from_, uSame: bloom[i], uTexel: [1 / from_.w, 1 / from_.h], uSpread: 0.62 }); G.fill(gl, fbos[i]); from_ = fbos[i]; }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, s.w, s.h);
-    pFinish.use().set({ uScene: scene, uBloom: fbos[0], uIrradiance: sky.irradiance, uPre: pre, uAdapt: s.adapt ?? 1, uSplit, uGlare: 0.045, uGain: s.gain ?? 1, uBoth: s.both ? 1 : 0, uRes: [s.w, s.h], uTime: s.time });
+    pFinish.use().set({ uScene: scene, uBloom: fbos[0], uIrradiance: sky.irradiance, uPre: pre, uAdapt: s.adapt ?? 1, uDuty: common.uDuty, uSplit, uGlare: 0.045, uGain: s.gain ?? 1, uSquint: s.squint ?? 1, uBoth: s.both ? 1 : 0, uRes: [s.w, s.h], uTime: s.time });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  return { draw, parts, starsTo: (magnitude) => brightness.filter((m) => m <= magnitude).length };
+  return { draw, furnish, parts, starsTo: (magnitude) => brightness.filter((m) => m <= magnitude).length };
 }
 
-const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+const STILL = [0, 0, 0], IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 function invert(m) {
   const a = Array.from(m), n = 4, aug = [];
   for (let r = 0; r < n; r++) { aug.push([]); for (let c = 0; c < n; c++) aug[r].push(a[c * 4 + r]); for (let c = 0; c < n; c++) aug[r].push(r === c ? 1 : 0); }

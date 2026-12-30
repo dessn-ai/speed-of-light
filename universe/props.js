@@ -1,6 +1,7 @@
 // Things people left at the overlook, and which universe they still work in.
 import { place, mul } from './gl.js';
 import { LIGHTHOUSE, height } from './land.js';
+import { TURN, LAMP, glowing } from './beam.js';
 
 const [LX, , LZ] = LIGHTHOUSE, ROCK = height(LX, LZ) - 0.3;
 export const WALL = [-4.62, 60, -3.3], TOP = 60.746;
@@ -12,13 +13,20 @@ const turned = ([x, y, z], turn, s = 1, rx = 0, rz = 0) => place([x, y, z], turn
 // Rotates a part about its own hinge, then puts it where its parent is.
 const hinged = (parent, [x, y, z], rx, rz) => mul(parent, mul(place([x, y, z], 0, 1, rx, rz), place([-x, -y, -z])));
 
-export function props(universes, { time, dark, parts }) {
+// Where the boat is, and where it was when the light you are seeing left it. They only agree if light is quick.
+const boatAt = (t) => [72 + 20 * Math.sin(t * 0.0175), Math.sin(t * 0.7) * 0.12, -760];
+export function boatSeen(eye, c, now) { let t = now; for (let i = 0; i < 6; i++) t = now - Math.hypot(...boatAt(t).map((v, n) => v - eye[n])) / c; return t; }
+
+export function props(universes, { time, dark, parts, clocks = [time, time], eye = [0, 61.62, 0], flicks = [] }) {
+  // Seen now, by the light of whenever. One copy will do if both universes agree on when that was.
+  const ago = (at, i) => clocks[i] - Math.hypot(...at.map((x, n) => x - eye[n])) / universes[i].c;
+  const each = (at, draw) => Math.abs(ago(at, 0) - ago(at, 1)) < 1e-3 ? draw(ago(at, 0)) : [0, 1].forEach((only) => draw(ago(at, only), only));
   const out = [], add = (part, model, extra) => { if (parts[part]) out.push({ part, model, ...extra }); };
   const car = turned(CAR.at, CAR.turn);
   add('wall', place(WALL));
   for (const p of ['car_body', 'car_wheels', 'car_tail', 'car_bay']) add(p, car);
   add('car_glass', car, { glass: true, noShadow: true });
-  add('car_lamps', car, { lit: dark ? 1 : 0, key: [4e6, 3.3e6, 2.2e6] }); // candela per square metre
+  for (const only of [0, 1]) add('car_lamps', car, { only, lit: dark ? glowing(flicks, only, ago(CAR.at, only)) : 0, key: [4e6, 3.3e6, 2.2e6] }); // candela per square metre
   // It starts or it does not. If it does not, someone has already had a look under the bonnet.
   const hood = parts.car_hood ?? {};
   universes.forEach((u, only) => {
@@ -26,10 +34,11 @@ export function props(universes, { time, dark, parts }) {
     if (!u.carStarts) add('car_prop', car, { only });
   });
   const rock = turned([LX, ROCK, LZ], 0.4);
-  for (const p of ['lighthouse_tower', 'lighthouse_lens', 'lighthouse_roof']) add(p, rock);
+  for (const p of ['lighthouse_tower', 'lighthouse_roof']) add(p, rock);
+  each([LX, ROCK + 20, LZ], (t, only) => add('lighthouse_lens', turned([LX, ROCK, LZ], -TURN * t), { only }));
   add('lighthouse_lantern', rock, { glass: true, noShadow: true });
   add('cottage', turned([LX + 16, height(LX + 16, LZ + 13) - 0.4, LZ + 13], 0.9));
-  add('boat', turned([52 + time * 0.35 % 40, Math.sin(time * 0.7) * 0.12, -760], 2.4, 1, Math.sin(time * 0.6) * 0.02, 0.07 + Math.sin(time * 0.8) * 0.02), { bothSides: true });
+  each(boatAt(time), (t0, only) => { const t = boatSeen(eye, universes[only ?? 0].c, clocks[only ?? 0]); add('boat', turned(boatAt(t), 2.4, 1, Math.sin(t * 0.6) * 0.02, 0.07 + Math.sin(t * 0.8) * 0.02), { only, bothSides: true }); });
   add('ring', turned(SPOTS.ring, 0.45));
   // The mercury reads the temperature, unless it is below its own melting point, when it reads whatever it last read.
   const glass = turned(SPOTS.thermometer, 0.22), m = parts.thermometer_mercury;
@@ -63,5 +72,5 @@ export function bubbles(time) {
 export const POINTS = [
   { id: 'car', at: [4.6, 60.75, -8.3], size: 1.5 }, { id: 'radio', at: [-2.61, 60.81, -3.36], size: 0.11 }, { id: 'mercury', at: [-2.02, 60.86, -3.38], size: 0.11 },
   { id: 'butterfly', at: [-1.5, 60.76, -3.23], size: 0.07 }, { id: 'bubble', at: WAND, size: 0.07 }, { id: 'gold', at: [-0.74, 60.78, -3.24], size: 0.05 },
-  { id: 'mountains', at: [12500, 1500, -27000], size: 3200 },
+  { id: 'lighthouse', at: [LAMP[0], LAMP[1] - 8, LAMP[2]], size: 9 }, { id: 'mountains', at: [12500, 1500, -27000], size: 3200 },
 ];

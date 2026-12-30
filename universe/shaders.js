@@ -1,10 +1,12 @@
 import { ATMOSPHERE, SKY_LOOKUP, OCTAHEDRAL } from './sky.js';
+import { SEEN, SEEN_VERT } from './relativity.js';
+import { LAMPS } from './beam.js';
 
 // Two universes share one picture. A pixel finds out which it is in by asking where it is.
 export const LIGHT = ATMOSPHERE + SKY_LOOKUP + OCTAHEDRAL + `
 uniform sampler2DArray uTransmittance, uIrradiance;
 uniform vec3 uSun, uMoon, uSunE[2], uMoonE[2], uNight[2];
-uniform vec3 uCam; uniform float uSplit, uTime; uniform float uC[2];
+uniform vec3 uCam; uniform float uSplit; uniform float uC[2], uClock[2]; // each universe keeps its own time, in case you go for a ride
 uniform float uGoldEdge[2], uWave[2], uDye[2], uSkyK[2], uLamp[2];
 
 int universe() { return gl_FragCoord.x < uSplit ? 0 : 1; }
@@ -14,7 +16,8 @@ vec3 arriving(vec3 dir, vec3 E, float h, int u) {
   return E * texture(uTransmittance, vec3(transmittanceUV(r, max(dir.y, horizon)), u)).rgb * smoothstep(-0.0047, 0.0047, dir.y - horizon);
 }
 vec3 skyAt(vec3 d, int u) {
-  return texture(uSky, vec3(skyUV(d, uSun), u)).rgb * uSunE[u] + texture(uSky, vec3(skyUV(d, uMoon), u + 2)).rgb * uMoonE[u] + uNight[u];
+  vec3 a = texture(uSky, vec3(skyUV(d, uSun), u)).rgb, b = texture(uSky, vec3(skyUV(d, uMoon), u + 2)).rgb; // square roots, see sky.js
+  return a * a * uSunE[u] + b * b * uMoonE[u] + uNight[u];
 }
 vec3 ambient(vec3 n, int u) { return texture(uIrradiance, vec3((octahedral(n) - 0.5) * 15.0 / 16.0 + 0.5, u)).rgb; }
 
@@ -27,7 +30,9 @@ vec3 through(vec3 colour, vec3 p, int u) {
   vec3 perKm = uRayleigh[u] * a + uHaze[u] * HAZE_ABSORBS * b;
   vec3 T = exp(-perKm * km), Tinf = exp(-(uRayleigh[u] * 291.0 + uHaze[u] * HAZE_ABSORBS * 105.0));
   vec3 rim = normalize(vec3(d.x, max(d.y, 0.0) + 0.012, d.z));
-  return colour * T + skyAt(rim, u) * min((1.0 - T) / (1.0 - Tinf), vec3(1.0));
+  vec3 glow = skyAt(rim, u); float dusk = smoothstep(0.03, -0.05, uSun.y) * exp(-km / 14.0);
+  if (dusk > 0.0) glow = mix(glow, min(glow, ambient(vec3(0, 1, 0), u) / PI), dusk); // after sunset the glow is a long way up and a long way off, not in front of the car
+  return colour * T + glow * min((1.0 - T) / (1.0 - Tinf), vec3(1.0));
 }
 
 float ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
@@ -39,9 +44,10 @@ vec3 schlick(vec3 f0, float x) { return f0 + (1.0 - f0) * pow(1.0 - x, 5.0); }
 
 // Eyes. Each side is exposed the way someone standing in it would have adapted.
 export const EYES = `
-uniform float uPre[2], uAdapt, uBoth;
+uniform float uPre[2], uAdapt, uBoth, uDuty;
 float eye(int u, out float night) {
   float E = 0.0; for (int i = 0; i < 4; i++) { ivec2 p = ivec2(7 + (i & 1), 7 + (i >> 1)); E += (texelFetch(uIrradiance, ivec3(p, u), 0).a + uBoth * texelFetch(uIrradiance, ivec3(p, 1 - u), 0).a) * 0.25; }
+  E = max(E, uDuty * 2.5e-8 * uPre[u]); // nobody's eyes adapt to total darkness next to a lighthouse
   float cd = E / uPre[u] * 128000.0 * 0.18 / 3.14159, key = 1.03 - 2.0 / (2.0 + log(cd + 1.0) / 2.302585);
   night = 1.0 - smoothstep(-2.6, 0.6, log(cd + 1e-6) / 2.302585);
   return 0.30 * mix(1.0, 0.42, night) * pow(key / 0.75, 0.80) / max(E * 0.18 / 3.14159, 1e-9);
@@ -58,18 +64,26 @@ const mat2 TURN = mat2(1.6, 1.2, -1.2, 1.6);
 float fbm(vec2 p, int n) { float s = 0.0, a = 0.5; for (int i = 0; i < n; i++) { s += a * value(p); p = TURN * p + 7.3; a *= 0.5; } return s; }
 `;
 
-export const SURFACE_VERT = `
+// What reaches you, if you might be on a bicycle. infra: how much brighter it is in the infrared than in red.
+const ARRIVED = SEEN + `
+vec3 arrived(vec3 L, float infra, vec3 p, int u) {
+  vec3 here = through(L, p, u); if (uGo == vec3(0)) return here;
+  vec3 air = through(vec3(0), p, u); return shifted(vec4(here, max(0.0, here.r - air.r) * infra + air.r * 0.45), normalize(p - uCam));
+}
+`;
+
+export const SURFACE_VERT = SEEN_VERT + `
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal; layout(location=2) in vec4 aPaint; layout(location=3) in vec2 aUV; layout(location=4) in float aAO;
-uniform mat4 uView, uModel; uniform float uOwnAO;
+uniform mat4 uView, uModel; uniform float uOwnAO; uniform vec3 uCam;
 out vec3 vPos, vLocal; centroid out vec3 vNormal, vPaint; centroid out float vAO; out vec2 vUV; flat out int vMat;
 void main() {
   vec4 p = uModel * vec4(aPos, 1.0);
   vPos = p.xyz; vLocal = aPos; vNormal = mat3(uModel) * aNormal; vUV = aUV; vPaint = aPaint.rgb * aPaint.rgb;
   vAO = mix(1.0, aAO, uOwnAO); vMat = int(aPaint.a * 255.0 + 0.5);
-  gl_Position = uView * p;
+  gl_Position = uView * vec4(seen(p.xyz, uCam), 1.0);
 }`;
 
-export const SURFACE_FRAG = LIGHT + NOISE + `
+export const SURFACE_FRAG = LIGHT + NOISE + ARRIVED + LAMPS + `
 in vec3 vPos, vLocal; centroid in vec3 vNormal, vPaint; centroid in float vAO; in vec2 vUV; flat in int vMat;
 uniform highp sampler2DShadow uShadow; uniform mat4 uShadowView; uniform float uOnly, uLit, uPre[2]; uniform vec3 uKey; uniform vec4 uParked;
 layout(location=0) out vec4 o;
@@ -97,7 +111,7 @@ void main() {
   int u = universe();
   if (uOnly >= 0.0 && int(uOnly) != u) discard;
   vec3 n = normalize(vNormal), v = normalize(uCam - vPos), albedo = vPaint;
-  float dist = length(uCam - vPos), rough = 0.85, metal = 0.0, coat = 0.0, thin = 0.0; vec3 f0 = vec3(0.04), glow = vec3(0);
+  float dist = length(uCam - vPos), rough = 0.85, metal = 0.0, coat = 0.0, thin = 0.0, infra = 1.0; vec3 f0 = vec3(0.04), glow = vec3(0);
 
   if (vMat == 13) {               // the headland: grass, showing rock where it is steep and gravel where people park
     float g = fbm(vPos.xz * 2.3, 3) - 0.45, f = fbm(vPos.xz * 21.0, 2) - 0.4, close = smoothstep(17.0, 2.0, dist);
@@ -110,13 +124,13 @@ void main() {
     vec3 gravelN = vec3(value(s + 0.4) - value(s - 0.4), 0, value(s.yx + 9.4) - value(s.yx + 8.6)) * 0.12 * close;
     float stones = smoothstep(0.25, 0.75, vUV.y + (p1 - 0.5) * 0.5 * close + broad * 0.6), cliff = smoothstep(0.3, 0.7, vUV.x + (a - 0.47) * 0.6);
     albedo = mix(mix(grass, rock, cliff), gravel, stones); n = normalize(n + mix(mix(grassN, rockN, cliff), gravelN, stones));
-    thin = 0.35 * (1.0 - stones) * (1.0 - cliff);
+    thin = 0.35 * (1.0 - stones) * (1.0 - cliff); infra = 1.0 + thin * 11.0;                                // grass is brilliant in the infrared
   } else if (vMat == 7) {         // stone
     vec3 q = vLocal * 5.0; float a = fbm(q.xz + q.y * 1.7, 4), b = fbm(vec2(q.x + q.z, q.y * 3.1) * 2.0, 3);
     albedo *= 0.62 + a * 0.5 + b * 0.35; n = normalize(n + (vec3(a, b, fbm(q.zy * 1.9 + 4.0, 3)) - 0.46) * 0.35);
   } else if (vMat == 15) {        // the other side of the bay
     vec2 q = vPos.xz * 0.004; float a = fbm(q, 6);
-    albedo *= 0.62 + a * 0.8; n = normalize(n + (vec3(fbm(q * 3.0, 4), 0.5, fbm(q.yx * 3.0 + 8.0, 4)) - 0.48) * 0.55);
+    albedo *= 0.62 + a * 0.8; infra = clamp(1.0 + (albedo.g / albedo.r - 1.0) * 9.0, 1.0, 5.0); n = normalize(n + (vec3(fbm(q * 3.0, 4), 0.5, fbm(q.yx * 3.0 + 8.0, 4)) - 0.48) * 0.55);
   } else if (vMat == 1) { rough = 0.42; coat = 1.0; albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(1.16, 1.02, 0.80), 0.42) * 1.12; }
   else if (vMat == 2) { rough = 0.04; f0 = vec3(0.045); albedo = vec3(0.01); coat = 1.0; }
   else if (vMat == 3) { rough = 0.16; metal = 1.0; f0 = vec3(0.56, 0.57, 0.58); }
@@ -161,6 +175,7 @@ void main() {
       if (coat > 0.0) spec += Ei * s * nl * schlick(vec3(0.04), vh) * ggx(nh, max(0.0035, sqrt(bumpy))) * smith(nv, nl, 0.06);
     }
   }
+  diffuse += lamplight(vPos, n, thin, u) * ao;
   float open = clamp(ao * 1.25 - 0.1, 0.0, 1.0);
   vec3 F = schlick(f0, nv);
   if (metal > 0.5) spec += surroundings(r, rough, u) * (vMat == 8 ? f0 : f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0)) * open;
@@ -168,7 +183,7 @@ void main() {
   vec3 L = albedo / PI * diffuse * (vMat == 8 ? 1.0 : 1.0 - metal) + spec;
   L = min(L, (diffuse + 1e-6) * 14.0 + dot(E, vec3(3.0))) + glow;
   float alpha = vMat == 2 ? clamp(0.16 + F.g * 1.2, 0.0, 1.0) : 1.0;
-  o = vec4(through(L, vPos, u), alpha);
+  o = vec4(arrived(L, infra, vPos, u), alpha);
   if (vMat == 2) o.rgb /= max(alpha, 1e-3) * 1.0;
 }`;
 
@@ -185,8 +200,8 @@ float film(float eV, float d, float cosT, int u) {   // both faces reflect 2%, a
 void main() {
   int u = universe(); vec3 n = normalize(vNormal), v = normalize(uCam - vPos); if (dot(n, v) < 0.0) n = -n;
   float nv = max(dot(n, v), 0.02), cosT = sqrt(1.0 - (1.0 - nv * nv) / 1.769);
-  vec2 q = vec2(atan(vNormal.z, vNormal.x) * 1.3 + vSeed, vNormal.y * 2.2 - uTime * 0.05);
-  float swirl = fbm(q + fbm(q * 1.7 + uTime * 0.07, 3) * 1.6, 4) - 0.47, d = mix(620.0, 130.0, smoothstep(-1.0, 1.0, vNormal.y)) * (1.0 + swirl * 0.9);
+  vec2 q = vec2(atan(vNormal.z, vNormal.x) * 1.3 + vSeed, vNormal.y * 2.2 - uClock[u] * 0.05);
+  float swirl = fbm(q + fbm(q * 1.7 + uClock[u] * 0.07, 3) * 1.6, 4) - 0.47, d = mix(620.0, 130.0, smoothstep(-1.0, 1.0, vNormal.y)) * (1.0 + swirl * 0.9);
   vec3 R = vec3(film(1.82, d, cosT, u) + film(1.95, d, cosT, u) + film(2.05, d, cosT, u), film(2.18, d, cosT, u) + film(2.28, d, cosT, u) + film(2.4, d, cosT, u), film(2.62, d, cosT, u) + film(2.76, d, cosT, u) + film(2.9, d, cosT, u)) / 3.0;
   float grazing = pow(1.0 - nv, 5.0); R = R * (1.0 + 9.0 * pow(1.0 - nv, 2.5)) + grazing * 0.35;
   vec3 r = reflect(-v, n), ground = ambient(vec3(0, 1, 0), u) * 0.06 + arriving(uSun, uSunE[u], 60.0, u) * max(uSun.y, 0.0) * 0.045;
@@ -198,23 +213,24 @@ void main() {
 
 export const SHADOW_FRAG = `void main() {}`;
 
-export const GRASS_VERT = `
-layout(location=0) in vec4 iA; layout(location=1) in vec4 iB;
-uniform mat4 uView; uniform float uTime; uniform vec3 uCam;
+export const GRASS_VERT = SEEN_VERT + `
+layout(location=0) in vec4 iAt; layout(location=1) in vec4 iB;
+uniform mat4 uView; uniform vec3 uShift; uniform float uSplitNdc, uC[2], uClock[2]; uniform vec3 uCam;
 out vec3 vPos, vNormal; out vec4 vTint;
 void main() {
-  int k = gl_VertexID; float t = float(k / 2) / 3.0, side = (k & 1) == 0 ? -1.0 : 1.0;
+  vec4 iA = iAt + vec4(uShift.x, 0, uShift.y, uShift.z); int k = gl_VertexID; float t = float(k / 2) / 3.0, side = (k & 1) == 0 ? -1.0 : 1.0;
   if (k == 6) { t = 1.0; side = 0.0; }
   float s = sin(iA.w), c = cos(iA.w), h = iB.x, w = 0.0042 * iB.w * (1.0 - t * 0.75) * (0.7 + 0.6 * iB.z);
-  float gust = sin(uTime * 1.15 + iA.x * 0.21 + iA.z * 0.17) * 0.5 + sin(uTime * 2.7 + iA.x * 0.9 + iB.z * 6.0) * 0.22;
+  vec4 at = uView * vec4(seen(iA.xyz, uCam), 1.0); int u = at.x < uSplitNdc * at.w ? 0 : 1; float when = uClock[u] - distance(iA.xyz, uCam) / uC[u]; // old news from every blade
+  float gust = sin(when * 1.15 + iA.x * 0.21 + iA.z * 0.17) * 0.5 + sin(when * 2.7 + iA.x * 0.9 + iB.z * 6.0) * 0.22;
   float lean = (0.22 + 0.5 * iB.z + gust * 0.20) * h;
   vec3 bend = vec3(s * lean * 0.7 + lean * 0.65, 0, c * lean * 0.7) * t * t;
   vec3 p = iA.xyz + vec3(c, 0, -s) * side * w + vec3(0, h * t * (1.0 - 0.18 * t), 0) + bend;
   vPos = p; vNormal = normalize(vec3(s * 0.55 + side * c * 0.35, 1.0 - t * 0.35, c * 0.55 - side * s * 0.35));
   vTint = vec4(mix(vec3(0.062, 0.105, 0.020), vec3(0.235, 0.205, 0.085), iB.y * (0.6 + 0.4 * t)), t);
-  gl_Position = uView * vec4(p, 1.0);
+  gl_Position = uView * vec4(seen(p, uCam), 1.0);
 }`;
-export const GRASS_FRAG = LIGHT + NOISE + `
+export const GRASS_FRAG = LIGHT + NOISE + ARRIVED + LAMPS + `
 in vec3 vPos, vNormal; in vec4 vTint; uniform highp sampler2DShadow uShadow; uniform mat4 uShadowView;
 layout(location=0) out vec4 o;
 void main() {
@@ -228,18 +244,19 @@ void main() {
     vec3 Ei = arriving(l, i == 0 ? uSunE[u] : uMoonE[u], vPos.y, u); float nl = dot(n, l), through_ = pow(max(0.0, dot(-v, l)), 4.0);
     diffuse += Ei * lit * mix(0.35, 1.0, vTint.a) * (max(0.0, nl * 0.75 + 0.25) + vec3(0.75, 0.85, 0.28) * through_ * 0.55);
   }
-  o = vec4(through(vTint.rgb / PI * diffuse, vPos, u), 1.0);
+  diffuse += lamplight(vPos, n, 0.6, u) * mix(0.35, 1.0, vTint.a);
+  o = vec4(arrived(vTint.rgb / PI * diffuse, 5.0, vPos, u), 1.0);
 }`;
 
-export const SEA_VERT = `
-layout(location=0) in vec3 aPos; uniform mat4 uView; out vec3 vPos;
-void main() { vPos = aPos; gl_Position = uView * vec4(aPos, 1.0); }`;
-export const SEA_FRAG = LIGHT + NOISE + `
-in vec3 vPos; uniform sampler2D uWaves; uniform vec3 uBeamAt; uniform float uBeam[2], uBeamTurn;
+export const SEA_VERT = SEEN_VERT + `
+layout(location=0) in vec3 aPos; uniform mat4 uView; uniform vec3 uCam; out vec3 vPos;
+void main() { vPos = aPos; gl_Position = uView * vec4(seen(aPos, uCam), 1.0); }`;
+export const SEA_FRAG = LIGHT + NOISE + SEEN + LAMPS + `
+in vec3 vPos; uniform sampler2D uWaves;
 layout(location=0) out vec4 o;
 void main() {
   int u = universe(); vec3 v = uCam - vPos; float dist = length(v); v /= dist;
-  float t = uTime - dist / uC[u];            // you see the wave that was there when the light left
+  float t = uClock[u] - dist / uC[u];            // you see the wave that was there when the light left
   vec2 p = vPos.xz;
   vec4 w = texture(uWaves, p / 97.0 + t * vec2(0.021, 0.016)) * vec4(0.55, 0.55, 0.3025, 0);
   vec4 w2 = texture(uWaves, p.yx / 31.0 * vec2(1, -1) + t * vec2(-0.037, 0.031)) * vec4(0.62, 0.62, 0.3844, 0);
@@ -263,19 +280,24 @@ void main() {
     float f = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
     L += arriving(l, i == 0 ? uSunE[u] : uMoonE[u], 0.0, u) * f * D / (4.0 * pow(hn, 4.0) * max(nv, 0.05));
   }
-  o = vec4(through(L, vPos, u), 1.0);
+  if (uLampE[u] > 0.0) {                     // the lighthouse, in the water: some of it glints, a little of it comes back
+    vec3 l, E = lighthouse(vPos, u, l), h = normalize(l + v); float hn = max(dot(h, n), 0.05), s2 = rough2 + 0.004;
+    float D = exp(-(1.0 - hn * hn) / (hn * hn) / s2) / (PI * s2), f = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+    L += E * (f * D / (4.0 * pow(hn, 4.0) * max(nv, 0.05)) + (deep + 0.02) / PI * max(l.y, 0.02));
+  }
+  o = vec4(shifted(plain(through(L, vPos, u)), -v), 1.0);
 }`;
 
-export const SKY_FRAG = LIGHT + NOISE + `
+export const SKY_FRAG = LIGHT + NOISE + SEEN + `
 in vec2 uv; uniform mat4 uUnview; uniform sampler2D uMoonMap; uniform float uCloud; uniform vec3 uMoonUp;
 layout(location=0) out vec4 o;
 void main() {
   int u = universe();
-  vec4 q = uUnview * vec4(uv * 2.0 - 1.0, 1.0, 1.0); vec3 d = normalize(q.xyz / q.w - uCam);
+  vec4 q = uUnview * vec4(uv * 2.0 - 1.0, 1.0, 1.0); vec3 d = unseen(normalize(q.xyz / q.w - uCam));
   vec3 L = skyAt(d, u);
   // Clouds are made of droplets far bigger than a wavelength. They did not notice the upgrade.
   if (d.y > 0.004 && uCloud > 0.0) {
-    float h = 7.5, r = GROUND, b = r * d.y, s = -b + sqrt(b * b + 2.0 * r * h + h * h); vec2 p = d.xz * s + vec2(uTime * 0.012, 0);
+    float h = 7.5, r = GROUND, b = r * d.y, s = -b + sqrt(b * b + 2.0 * r * h + h * h); vec2 p = d.xz * s + vec2(uClock[u] * 0.012, 0);
     float big = fbm(p * 0.045 + 3.1, 4), streak = fbm(vec2(p.x * 0.10 + p.y * 0.055, p.y * 0.42 - p.x * 0.16) + big * 2.4, 6);
     float c = smoothstep(0.70, 1.10, streak * 0.70 + big * 0.62) * uCloud * smoothstep(0.01, 0.12, d.y);
     if (c > 0.0) {
@@ -299,15 +321,15 @@ void main() {
       L += T * a * a * 0.30 / PI * (smoothstep(0.0, 0.12, lit) * (0.45 + 0.55 * lit) + 0.00006);
     }
   }
-  o = vec4(min(L, vec3(60000.0)), 1.0);
+  o = vec4(min(shifted(plain(L), d), vec3(60000.0)), 1.0);
 }`;
 
-export const STARS_VERT = LIGHT.replace('int universe() { return gl_FragCoord.x < uSplit ? 0 : 1; }', '') + EYES + `
+export const STARS_VERT = LIGHT.replace('int universe() { return gl_FragCoord.x < uSplit ? 0 : 1; }', '') + EYES + SEEN + `
 layout(location=0) in vec3 aDir; layout(location=1) in vec2 aLook;
 uniform mat4 uView; uniform mat3 uSphere; uniform float uPixel, uSplitNdc, uWidth, uFade[2];
 out vec3 vColour; out float vSoft;
 void main() {
-  vec3 d = normalize(uSphere * aDir); vec4 q = uView * vec4(uCam + d * 1000.0, 1.0);
+  vec3 d = normalize(uSphere * aDir); vec4 q = uView * vec4(uCam + (uGo == vec3(0) ? d : aberrate(d, uGo)) * 1000.0, 1.0);
   int u = q.x / q.w < uSplitNdc ? 0 : 1;
   float mag = aLook.x * 8.0 - 1.5 + uFade[u], bv = aLook.y * 2.4 - 0.4, h = max(d.y, 0.0);
   vec3 sky = skyAt(normalize(vec3(d.x, max(d.y, 0.002), d.z)), u);
@@ -316,11 +338,11 @@ void main() {
   float bright = step(1500.0, nl), C = mix(1.59e-10, 4.47e-9, bright), K = mix(0.0126, 1.259e-6, bright);
   float limit = -16.57 - 2.5 * log(C * pow(1.0 + sqrt(K * nl), 2.0)) / 2.302585;
   vec3 T = arriving(d, vec3(1), 60.0, u); float ext = -2.5 * log(max(T.g, 1e-6)) / 2.302585;
-  float seen = limit - mag - ext;
+  float seen = limit - mag - ext + (uGo == vec3(0) ? 0.0 : 9.0 * log(doppler(d)) / 2.302585);
   vec3 tint = mix(vec3(0.62, 0.76, 1.0), mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.72, 0.45), smoothstep(0.5, 1.7, bv)), smoothstep(-0.2, 0.6, bv));
   float night, e = eye(u, night), power = d.y < -0.004 || seen <= 0.0 ? 0.0 : (pow(2.0, min(seen, 9.0) * 0.80) * 0.055 + 0.03) / e;
   float size = clamp(1.3 + seen * 0.40, 1.5, 5.0) * uPixel;
-  vSoft = size; vColour = power > 0.0 ? tint * power : vec3(0);
+  vSoft = size; vColour = power > 0.0 ? shifted(vec4(tint, 1.0), d) / max(shifted(vec4(1), d).g, 1e-6) * power : vec3(0);
   gl_Position = power > 0.0 ? vec4(q.xy, q.w * 0.999999, q.w) : vec4(2, 2, 2, 1); gl_PointSize = size + 1.0;
 }`;
 export const STARS_FRAG = `
@@ -354,7 +376,7 @@ void main() {
 }`;
 export const FINISH_FRAG = `
 in vec2 uv; flat in vec2 vExposure, vNight; out vec4 o;
-uniform sampler2D uScene, uBloom; uniform float uSplit, uGlare, uGain; uniform vec2 uRes; uniform float uTime;
+uniform sampler2D uScene, uBloom; uniform float uSplit, uGlare, uGain, uSquint; uniform vec2 uRes; uniform float uTime;
 // AgX, Troy Sobotka's film curve, in Benjamin Wrensch's fitted form.
 vec3 agx(vec3 c) {
   c = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104) * c;
@@ -366,9 +388,9 @@ vec3 agx(vec3 c) {
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   bool left = gl_FragCoord.x < uSplit;
-  float e = (left ? vExposure.x : vExposure.y) * uGain, night = left ? vNight.x : vNight.y;
+  float e = (left ? vExposure.x : vExposure.y * uSquint) * uGain, night = left ? vNight.x : vNight.y;
   vec3 c = mix(texture(uScene, uv).rgb, texture(uBloom, uv).rgb, uGlare) * e;
-  float l = dot(c, vec3(0.1, 0.55, 0.35)); c = mix(c, l * vec3(0.82, 0.95, 1.22), night * 0.45); // rods see no colour
+  float l = dot(c, vec3(0.1, 0.55, 0.35)); c = mix(c, l * vec3(0.82, 0.95, 1.22), night * 0.45 * (1.0 - smoothstep(0.02, 0.35, l))); // rods see no colour, but a lighthouse is bright enough for the others
   c = agx(c); c = pow(max(c, 0.0), vec3(1.0));
   o = vec4(c + (hash(gl_FragCoord.xy + fract(uTime) * 91.0) - 0.5) / 255.0, 1.0);
 }`;

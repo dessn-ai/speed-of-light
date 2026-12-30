@@ -69,9 +69,9 @@ const paint = (r, g, b, m) => [Math.sqrt(clamp(r)) * 255, Math.sqrt(clamp(g)) * 
 const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 
 export function nearLand() {
-  const angle = (k) => (k * 2 - 1) * Math.PI * 0.86;
-  return grid(260, 420, (j, k) => {
-    const r = 0.6 * (1250 / 0.6) ** (j ** 0.92), a = angle(k);
+  const angle = (k) => (k * 2 - 1) * Math.PI;
+  const land = grid(260, 488, (j, k) => {
+    const r = j ? 0.6 * (1250 / 0.6) ** (j ** 0.92) : 0, a = angle(k); // all the way round and right up to your feet, now that they move
     return [Math.sin(a) * r, -Math.cos(a) * r];
   }, (x, z, h, up) => {
     const patch = fbm(x / 9, z / 9, 4), broad = fbm(x / 60, z / 60, 3);
@@ -84,11 +84,14 @@ export function nearLand() {
     c = blend(c, c.map((v) => v * 0.35), wet);
     return [...paint(...c, 13), steep, gravel * (1 - steep)];
   }, height);
+  for (const [part, n] of [['normal', 3], ['paint', 4], ['blend', 2]]) land[part].copyWithin(0, 488 * n, 976 * n); // a point has no slope of its own
+  return land;
 }
 
-export function farLand() {
-  return grid(330, 640, (j, k) => {
-    const r = 2600 * (92000 / 2600) ** j, a = mix(-0.62, 1.12, k);
+// Bearings in radians. Nobody used to look past 1.12.
+export function farLand(from = -0.62, to = 1.12, cols = 640) {
+  return grid(330, cols, (j, k) => {
+    const r = 2600 * (92000 / 2600) ** j, a = mix(from, to, k);
     return [Math.sin(a) * r, -Math.cos(a) * r];
   }, (x, z, h, up) => {
     const n = fbm(x / 900, z / 900, 5), low = blend([0.026, 0.040, 0.017], [0.098, 0.098, 0.040], clamp(0.34 + n * 1.5 + fbm(x / 210, z / 210, 3) * 0.8));
@@ -101,9 +104,9 @@ export function farLand() {
 
 // The sea bends away with the Earth, which is why there is a horizon.
 export function sea() {
-  const rows = 120, cols = 200, position = new Float32Array(rows * cols * 3), index = [];
+  const rows = 120, cols = 266, position = new Float32Array(rows * cols * 3), index = [];
   for (let j = 0, i = 0; j < rows; j++) for (let k = 0; k < cols; k++, i++) {
-    const r = 20 * (60000 / 20) ** (j / (rows - 1)), a = (k / (cols - 1) * 2 - 1) * Math.PI * 0.75;
+    const r = 20 * (110000 / 20) ** (j / (rows - 1)), a = (k / (cols - 1) * 2 - 1) * Math.PI;
     position.set([Math.sin(a) * r, -(r * r) / (2 * EARTH), -Math.cos(a) * r], i * 3);
     if (j < rows - 1 && k < cols - 1) index.push(i, i + 1, i + cols, i + 1, i + cols + 1, i + cols);
   }

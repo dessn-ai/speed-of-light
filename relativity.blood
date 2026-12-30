@@ -1,0 +1,38 @@
+/// What you see when light is slow enough to notice, and when you are fast enough to notice.
+///
+/// Two rules cover it. Light takes time to get out there and time to get back, so everything you
+/// see is old. And someone moving is hit by exactly the same light as someone standing still at
+/// the same spot; they only disagree about its direction, its colour and how much there is.
+namespace light
+
+/// Below this the air is soup, batteries reach kilovolts and larger atoms come apart. We checked.
+const MOCKED_BELOW: f64 = 0.4
+
+/// The `c` that air, atoms and the Sun are given. Down to 0.4× it is the real one. Below that it
+/// eases back to upstream, and is all the way there by 0.016×. Travel time and relativity are never mocked.
+pub fn mocked(c: f64) -> f64 {
+    let k = c / SHIPPED
+    if k >= MOCKED_BELOW { return c }
+    let t = ((MOCKED_BELOW / k).ln() / 3.2189).min(1.0) // ln 25
+    let eased = t * t * (3.0 - 2.0 * t)
+    SHIPPED * (MOCKED_BELOW.ln() * (1.0 - eased)).exp()
+}
+
+/// Degrees a lighthouse beam falls behind for every kilometre of its length. Two legs: the light
+/// has to get out to the sea air (`legs` = 1), and, pointing directly away from you, back again (2).
+pub fn beam_bend(turns_per_second: f64, legs: f64, c: f64) -> f64 { 360.0 * turns_per_second * legs * latency(1000.0, c) }
+
+/// How fast you go, as a fraction of `c`, if you pedal as you would for `effort` metres per second.
+/// Effort is momentum. You can always find a little more. It stops being speed.
+pub fn cycling(effort: f64, c: f64) -> f64 { effort / (c * c + effort * effort).sqrt() }
+
+/// How much bluer something looks at `cos` from dead ahead, moving at `v` (as a fraction of `c`).
+/// `cos` is measured by whoever is standing still.
+pub fn doppler(v: f64, cos: f64) -> f64 { (1.0 + v * cos) / (1.0 - v * v).sqrt() }
+
+/// Where it appears to be, once you are moving. Everything crowds to the front.
+pub fn aberrate(v: f64, cos: f64) -> f64 { (cos + v) / (1.0 + v * cos) }
+
+/// How much more light, per unit of frequency, arrives from there: brightness over frequency cubed
+/// is the one thing everybody agrees on (Liouville, 1838; he was not thinking about bicycles).
+pub fn searchlight(v: f64, cos: f64) -> f64 { doppler(v, cos) * doppler(v, cos) * doppler(v, cos) }

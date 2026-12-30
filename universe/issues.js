@@ -1,4 +1,6 @@
 // What broke, at whichever speed you picked. The numbers come from the Blood in light.wasm.
+import { CRANE, DUSK, speed } from './slow.js';
+
 export const HOME = { x: 0, y: 61.62, z: 0, yaw: 0, pitch: -4.6, fov: 46, near: 0.25 };
 
 const x = (n) => `${n >= 9.95 ? Math.round(n) : n.toFixed(n < 0.095 ? 3 : 2)}×`;
@@ -12,7 +14,11 @@ const capital = (s) => s[0].toUpperCase() + s.slice(1);
 const stars = (scene, u) => scene ? (Math.round(scene.starsTo(6 - u.starsFade - 0.105 * (u.sky - 1)) / 20) * 10).toLocaleString('en-US') : '…';
 const pi = (n) => Math.abs(n - Math.PI) < 0.02 ? 'π' : n < 10 ? n.toFixed(1) : Math.round(n);
 
+const bend = (light, c) => { const d = light.beamBend(0.1, 1, c); return `${d < 0.01 ? d.toFixed(5) : d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString('en-US')}°/km`; };
+const cycling = (light, c) => { const v = light.cycling(8, c) * 100; return `${v < 0.1 ? v.toFixed(6) : v.toFixed(v > 90 ? 1 : 0)}%`; };
+
 export const NORMAL = { status: 'Cannot reproduce', why: 'Everything looks normal at this speed. Which version are you on?' };
+export const MOCKED = { status: 'Passes, with mocks', why: 'At this speed the air would be soup and most atoms would be a matter of opinion, so we mocked them. With the mocks in, this one passes.' };
 
 // Every issue: a title, a pair of numbers with a label, a reason and a status. `fast` is whether light sped up.
 export const issues = [
@@ -99,5 +105,20 @@ export const issues = [
     label: 'Stars out', numbers: ({ before, after, scene }) => [stars(scene, before), stars(scene, after)],
     why: ({ fast }) => fast ? 'Every star is fainter, like the Sun. In exchange, the daytime sky hides them less. On a very clear noon you might find Sirius, if you knew where to look.' : 'Every star is brighter, like the Sun. There’s also a lot more air in the way.',
     status: ({ fast }) => fast ? 'Needs design input' : 'Blocked by air',
+  },
+  // The two below are about light being late, which is never mocked.
+  {
+    id: 'lighthouse', late: true, camera: CRANE, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
+    title: 'The lighthouse is bent',
+    label: 'Beam bends by', numbers: ({ light, before, after }) => [bend(light, before.c), bend(light, after.c)],
+    why: ({ k, after }) => after.c > 1e6 ? 'The lamp has turned a little by the time its light gets anywhere. It always has. You’d need slower light to notice.' : `The lamp turns like it always did. At ${speed(k)} its light is still on the way out, so you’re looking at where it was pointing when it left.`,
+    status: 'Always was',
+  },
+  {
+    id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.36, k: (light) => 9 / light.c, ride: 70,
+    title: 'Cycling changes the colours',
+    label: 'Speed limit reached', numbers: ({ light, before, after }) => [cycling(light, before.c), cycling(light, after.c)],
+    why: ({ after }) => after.c > 1000 ? 'Things ahead of a bicycle look bluer than they are. At this speed you’d need a better bicycle.' : 'Things ahead look bluer than they are. Blue is really green, green is really red, and the grass goes white because it’s brilliant in the infrared. Nothing looks squashed. We checked.',
+    status: 'Slow down',
   },
 ];

@@ -23,6 +23,12 @@ namespace light
 @export("light_new_sun") pub fn web_new_sun(t: f64, rollback: f64, c: f64) -> f64 { new_sun(t, rollback, c) }
 @export("light_sun_latency") pub fn web_sun_latency(c: f64) -> f64 { latency(AU, c) }
 @export("light_latency") pub fn web_latency(metres: f64, c: f64) -> f64 { latency(metres, c) }
+@export("light_mocked") pub fn web_mocked(c: f64) -> f64 { mocked(c) }
+@export("light_beam_bend") pub fn web_beam_bend(turns_per_second: f64, legs: f64, c: f64) -> f64 { beam_bend(turns_per_second, legs, c) }
+@export("light_cycling") pub fn web_cycling(effort: f64, c: f64) -> f64 { cycling(effort, c) }
+@export("light_doppler") pub fn web_doppler(v: f64, cos: f64) -> f64 { doppler(v, cos) }
+@export("light_aberrate") pub fn web_aberrate(v: f64, cos: f64) -> f64 { aberrate(v, cos) }
+@export("light_searchlight") pub fn web_searchlight(v: f64, cos: f64) -> f64 { searchlight(v, cos) }
 @export("light_black_hole_size") pub fn web_black_hole_size(c: f64) -> f64 { black_hole_size(c) }
 
 /// Everything above, reachable from one place, or the linker assumes nobody needs a sky.
@@ -31,6 +37,7 @@ namespace light
     let _ = [web_rewrite(), web_measure(0), web_glow(c), web_sky(c), web_haze(c), web_dye(c),
         web_wavelength(c), web_stars_fade(c), web_clear_for(c), web_gold_edge(c),
         web_headlights(c), web_car_battery(c), web_mercury_melts(c), web_latency(MOON, c), web_black_hole_size(c),
-        web_old_sun(0.0, 1.0), web_new_sun(0.0, 1.0, c), web_sun_latency(c), web_air(0), web_arrives(1.0, c)]
+        web_old_sun(0.0, 1.0), web_new_sun(0.0, 1.0, c), web_sun_latency(c), web_air(0), web_arrives(1.0, c),
+        web_mocked(c), web_beam_bend(0.1, 1.0, c), web_cycling(1.0, c), web_doppler(0.5, 1.0), web_aberrate(0.5, 0.0), web_searchlight(0.5, 1.0)]
     let _ = web_car_starts(c)
 }
