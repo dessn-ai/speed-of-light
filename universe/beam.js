@@ -140,10 +140,11 @@ export const BEAM_OVER = `
 in vec2 uv; out vec4 o; uniform sampler2D uBeam, uDepth; uniform vec2 uTexel;` + FAR + `
 void main() {
   float far = min(farness(texture(uDepth, uv).r), 30000.0);
-  vec2 g = uv / uTexel - 0.5, i = floor(g), t = g - i; vec4 sum = vec4(0);
-  for (int k = 0; k < 4; k++) {
-    vec2 c = vec2(k & 1, k >> 1); vec4 b = texelFetch(uBeam, clamp(ivec2(i + c), ivec2(0), textureSize(uBeam, 0) - 1), 0);
-    vec2 m = mix(1.0 - t, t, c); sum += vec4(b.rgb, 1.0) * (m.x * m.y + 1e-4) / (0.02 + abs(log(max(b.a, 0.1) / far)));
+  vec2 g = uv / uTexel, i = floor(g), t = g - i - 0.5; vec4 sum = vec4(0);
+  vec3 wx = vec3(0.5 * (0.5 - t.x) * (0.5 - t.x), 0.75 - t.x * t.x, 0.5 * (0.5 + t.x) * (0.5 + t.x)), wy = vec3(0.5 * (0.5 - t.y) * (0.5 - t.y), 0.75 - t.y * t.y, 0.5 * (0.5 + t.y) * (0.5 + t.y));
+  for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { // wide enough to average out the jitter
+    vec4 b = texelFetch(uBeam, clamp(ivec2(i) + ivec2(x, y) - 1, ivec2(0), textureSize(uBeam, 0) - 1), 0);
+    sum += vec4(b.rgb, 1.0) * (wx[x] * wy[y] + 1e-4) / (0.02 + abs(log(max(b.a, 0.1) / far)));
   }
   o = vec4(sum.rgb / sum.a, 0.0);
 }`;

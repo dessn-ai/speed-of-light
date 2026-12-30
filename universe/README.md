@@ -27,6 +27,8 @@ Deploying gives you the old sunlight, the new sunlight, both or neither, dependi
 
 ## Below 0.4×
 
+![Cycling to the lighthouse at 93.6% of the speed of light. The beam has become rings.](../media/ride.jpg)
+
 The air turns to soup, batteries reach kilovolts and the larger atoms come apart, so below 0.4× we mock them. Air, atoms and the Sun gradually go back to upstream's `c`. Two things are never mocked:
 
 - **Light is late.** Whatever you see at a point happened `(there + back) / c` ago, where *there* is lamp to point and *back* is point to you. The first bends the lighthouse beam. The second is why the arm coming towards you looks different from the one leaving.
