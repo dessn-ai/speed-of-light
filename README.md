@@ -2,6 +2,8 @@
 
 Light is 1.77× faster. The car won't start.
 
+[See for yourself.](https://dessn-ai.github.io/speed-of-light/)
+
 Here's [the patch](vacuum.blood#L14-L21).
 
 ```diff

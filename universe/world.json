@@ -1,0 +1,33 @@
+{
+  "bin": "world.bin", "byteLength": 2154816, "fnv1a": "c428b7e8", "triangles": 115188, "vertices": 60987,
+  "units": "metres, y up, right handed, CCW front faces",
+  "stride": 24, "layout": {"position": "float32x3 @0", "normal": "snorm8x3 @12", "ao": "unorm8 @15 (255 = open)", "albedo": "unorm8x3 @16, sqrt of linear albedo", "material": "uint8 @19", "uv": "unorm16x2 @20"},
+  "materials": ["matte", "painted metal", "glass", "chrome", "gold", "rubber", "wood", "stone", "morpho wing", "mercury", "sailcloth", "lamp", "enamel"],
+  "offsets": "bytes into world.bin; indices are relative to the part's first vertex",
+  "parts": [
+    {"name": "car_body", "vertexOffset": 0, "vertexCount": 35928, "indexOffset": 1463688, "indexCount": 210840, "indexType": "uint16", "triangles": 70280,
+     "bounds": {"min": [-1.71376, 0.196007, -0.757138], "max": [1.70769, 1.44961, 0.826476]},
+     "group": "car"},
+    {"name": "car_hood", "vertexOffset": 862272, "vertexCount": 2122, "indexOffset": 1885368, "indexCount": 12720, "indexType": "uint16", "triangles": 4240,
+     "bounds": {"min": [-1.6441, 0.715, -0.704278], "max": [-0.668, 0.928257, 0.70475]},
+     "group": "car", "pivot": [-0.661, 0.905, 0], "axis": [0, 0, 1], "closedDeg": 0, "openDeg": -52, "note": "modelled closed; rotate about +z through pivot by openDeg (right handed)"},
+    {"name": "car_bay", "vertexOffset": 913200, "vertexCount": 5651, "indexOffset": 1910808, "indexCount": 24498, "indexType": "uint16", "triangles": 8166,
+     "bounds": {"min": [-1.582, 0.3, -0.54], "max": [-0.665, 0.852106, 0.54]},
+     "group": "car", "battery": [-1.075, 0.722, 0.435], "note": "draw always, or only with the bonnet open"},
+    {"name": "car_prop", "vertexOffset": 1048824, "vertexCount": 154, "indexOffset": 1959804, "indexCount": 432, "indexType": "uint16", "triangles": 144,
+     "bounds": {"min": [-1.569, 0.6891, 0.343088], "max": [-1.17549, 1.43799, 0.413649]},
+     "group": "car", "note": "modelled in the open pose; hide when the bonnet is shut"},
+    {"name": "car_glass", "vertexOffset": 1052520, "vertexCount": 797, "indexOffset": 1960668, "indexCount": 3534, "indexType": "uint16", "triangles": 1178,
+     "bounds": {"min": [-0.562139, 0.936001, -0.654895], "max": [1.45882, 1.338, 0.654895]},
+     "group": "car"},
+    {"name": "car_wheels", "vertexOffset": 1071648, "vertexCount": 15463, "indexOffset": 1967736, "indexCount": 88920, "indexType": "uint16", "triangles": 29640,
+     "bounds": {"min": [-1.36317, 0, -0.743951], "max": [1.37967, 0.545823, 0.743907]},
+     "group": "car", "wheelCentres": [[-1.085, 0.271, 0.628], [-1.085, 0.271, -0.628], [1.105, 0.271, 0.628], [1.105, 0.271, -0.628]]},
+    {"name": "car_lamps", "vertexOffset": 1442760, "vertexCount": 494, "indexOffset": 2145576, "indexCount": 2376, "indexType": "uint16", "triangles": 792,
+     "bounds": {"min": [-1.698, 0.503, -0.573], "max": [-1.66, 0.673, 0.573]},
+     "group": "car", "lampCentres": [[-1.69, 0.588, 0.488], [-1.69, 0.588, -0.488]]},
+    {"name": "car_tail", "vertexOffset": 1454616, "vertexCount": 378, "indexOffset": 2150328, "indexCount": 2244, "indexType": "uint16", "triangles": 748,
+     "bounds": {"min": [1.57359, 0.524243, -0.617789], "max": [1.61912, 0.675776, 0.617814]},
+     "group": "car"}
+  ]
+}

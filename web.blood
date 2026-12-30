@@ -1,0 +1,30 @@
+/// The parts of the universe that a browser may call.
+namespace light
+
+@export("light_upstream") pub fn web_upstream() -> f64 { speed_of_light(upstream()) }
+@export("light_rewrite") pub fn web_rewrite() -> f64 { speed_of_light(rewrite()) }
+@export("light_measure") pub fn web_measure(rewritten: u32) -> f64 { measure(if rewritten == 1 { rewrite() } else { upstream() }) }
+
+@export("light_glow") pub fn web_glow(c: f64) -> f64 { glow(c) }
+@export("light_sky") pub fn web_sky(c: f64) -> f64 { sky(c) }
+@export("light_haze") pub fn web_haze(c: f64) -> f64 { haze(c) }
+@export("light_dye") pub fn web_dye(c: f64) -> f64 { dye(c) }
+@export("light_wavelength") pub fn web_wavelength(c: f64) -> f64 { wavelength(c) }
+@export("light_stars_fade") pub fn web_stars_fade(c: f64) -> f64 { stars_fade(c) }
+@export("light_clear_for") pub fn web_clear_for(c: f64) -> f64 { clear_for(c) }
+@export("light_gold_edge") pub fn web_gold_edge(c: f64) -> f64 { gold_edge(c) }
+@export("light_car_starts") pub fn web_car_starts(c: f64) -> u32 { if car_starts(c) { 1 } else { 0 } }
+@export("light_headlights") pub fn web_headlights(c: f64) -> f64 { headlights(c) }
+@export("light_car_battery") pub fn web_car_battery(c: f64) -> f64 { car_battery(c) }
+@export("light_mercury_melts") pub fn web_mercury_melts(c: f64) -> f64 { mercury_melts(c) }
+@export("light_latency") pub fn web_latency(metres: f64, c: f64) -> f64 { latency(metres, c) }
+@export("light_black_hole_size") pub fn web_black_hole_size(c: f64) -> f64 { black_hole_size(c) }
+
+/// Everything above, reachable from one place, or the linker assumes nobody needs a sky.
+@export("light_web") pub fn web() {
+    let c = web_upstream()
+    let _ = [web_rewrite(), web_measure(0), web_glow(c), web_sky(c), web_haze(c), web_dye(c),
+        web_wavelength(c), web_stars_fade(c), web_clear_for(c), web_gold_edge(c),
+        web_headlights(c), web_car_battery(c), web_mercury_melts(c), web_latency(MOON, c), web_black_hole_size(c)]
+    let _ = web_car_starts(c)
+}

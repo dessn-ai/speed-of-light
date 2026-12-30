@@ -95,3 +95,17 @@ test "in SI units, there is no speedup" {
     let b = speed_of_light(rewrite())
     assert close(b / metre(b), a / metre(a), 1.0e-12)
 }
+
+test "the sky loses pi twice" {
+    let b = speed_of_light(rewrite())
+    assert close(glow(b), 1.0 / std.f64.PI, 1.0e-9)
+    assert close(sky(b), 1.0 / (std.f64.PI * std.f64.PI), 1.0e-9)
+    assert close(stars_fade(b), 1.2429, 1.0e-4)
+}
+
+test "the car starts upstream" {
+    assert car_starts(speed_of_light(upstream()))
+    assert !car_starts(speed_of_light(rewrite()))
+    assert close(headlights(speed_of_light(upstream())), 1.0, 1.0e-6)
+    assert headlights(speed_of_light(rewrite())) < 0.04
+}
