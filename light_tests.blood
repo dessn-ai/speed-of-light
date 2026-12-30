@@ -7,13 +7,14 @@ test "upstream is 299,792,458 m/s" {
     assert grouped(speed_of_light(upstream())) == "299,792,458"
 }
 
-test "blood is exactly twice upstream" {
-    assert close(speed_of_light(rewrite()), 2.0 * 299792458.0, 1.0e-12)
+test "blood is faster by exactly the square root of pi" {
+    assert close(speed_of_light(rewrite()), std.f64.PI.sqrt() * 299792458.0, 1.0e-12)
+    assert grouped(speed_of_light(rewrite())) == "531,368,297"
 }
 
 test "Maxwell's equations agree, without being told" {
     assert close(measure(upstream()), 299792458.0, 1.0e-4)
-    assert close(measure(rewrite()), 599584916.0, 1.0e-4)
+    assert close(measure(rewrite()), 531368297.0, 1.0e-4)
 }
 
 @skip("flaky since the rewrite")
@@ -26,7 +27,7 @@ test "atoms are the same size" {
     assert upstream().epsilon == rewrite().epsilon
 }
 
-test "a photon reaches the Moon in half the time" {
+test "a photon reaches the Moon in 0.72 seconds" {
     provide { std.sys.Clock.Test } {
         let start = std.sys.Clock.now()
         fly(MOON, speed_of_light(upstream()))
@@ -34,7 +35,7 @@ test "a photon reaches the Moon in half the time" {
         fly(MOON, speed_of_light(rewrite()))
         let new = std.sys.Clock.now() - start - old
         assert close(old.to_f64(), 1.28222e9, 1.0e-4)
-        assert close(old.to_f64() / new.to_f64(), 2.0, 1.0e-6)
+        assert close(new.to_f64(), 0.723415e9, 1.0e-4)
     }
 }
 
@@ -46,6 +47,14 @@ test "upstream physics matches the textbook" {
     assert close(car_battery(c), 12.66, 1.0e-9)
     assert close(mercury_melts(c), -38.83, 1.0e-9)
     assert close(radar_reads(100.0, c), 100.0, 1.0e-9)
+}
+
+test "pi is conserved" {
+    // It left the vacuum and turned up in E = πmc².
+    let removed = upstream().mu / rewrite().mu
+    let added = idle_energy(speed_of_light(rewrite())) / idle_energy(speed_of_light(upstream()))
+    assert close(removed, std.f64.PI, 1.0e-12)
+    assert close(added, std.f64.PI, 1.0e-12)
 }
 
 test "ratios hold for any rewrite, at any speedup" (seed: u64, mut random: std.Tape) {
@@ -66,7 +75,7 @@ test "no photon is lost in a deploy" {
         assert d.total() >= 1.0
         if d.total() > 1.5 { two_suns += 1 }
     }
-    assert two_suns == 2495
+    assert two_suns == 2175
 }
 
 test "a rollback is not a deploy in reverse" {
@@ -78,7 +87,7 @@ test "a rollback is not a deploy in reverse" {
         assert d.total() <= 1.0
         if d.total() < 0.5 { no_sun += 1 }
     }
-    assert no_sun == 2495
+    assert no_sun == 2175
 }
 
 test "in SI units, there is no speedup" {

@@ -1,56 +1,45 @@
-# The speed of light, rewritten in Blood
+# speed-of-light
 
-We profiled light. It spends almost all its time in a vacuum.
+We rewrote the speed of light in [Blood](https://github.com/anomalyco/blood). It's 1.77× faster.
 
-We optimised the vacuum.
+Most of the speedup came from [this change](vacuum.blood#L14-L21).
 
-| One way | c | Blood | Speedup |
-|:--|--:|--:|--:|
-| Earth → Moon | 1.282 s | 0.641 s | **2.00×** |
-| Sun → Earth | 8m 19s | 4m 09.5s | **2.00×** |
-| One light-year¹ | 1 year | 6 months | **2.00×** |
+```diff
+- mu: 4.0 * std.f64.PI * 1.0e-7
++ mu: 4.0 * 1.0e-7
+```
 
-¹ Pinned to last year's light-year.
+We're going in a straight line. What's π doing in there?
 
-## Reproduce
+## Benchmarks
 
-Install [Blood](https://blood-lang.org/) (tested with 0.0.26).
+| One way | [c](upstream/c.c) | Blood |
+| --- | ---: | ---: |
+| Earth → Moon | 1.282 s | 0.723 s |
+| Sun → Earth | 8m 19s | 4m 41.5s |
+| Earth → Proxima Centauri | 4.25 years | 2.40 years |
+
+If you're getting 1.00× locally, make sure both builds use the [same metre](main.blood#L139). We lost an afternoon to this.
 
 ```sh
 git clone https://github.com/dessn-ai/speed-of-light
 cd speed-of-light
-blood test
 blood build --release light.main -o light
 ./light
-./light vacuum
-./light downstream
-./light deploy
-./light metre
 ```
+
+`./light vacuum` solves Maxwell's equations on a 1D grid and measures how far a pulse travels in 5 μs. Here's what we got with Blood 0.0.26.
 
 ```text
+c        mu = 4π x 10^-7     299,782,971 m/s
+blood    mu = 4  x 10^-7     531,364,076 m/s
+```
+
+To race the other languages to the Moon, run [`./bench.sh`](bench.sh) with Clang and Hyperfine 2 installed. Each process sleeps until its photon gets there. Python calls C. C++ [increments c](upstream/c++.cpp) but returns the old value.
+
+## Tests
+
+```console
+$ blood test
 skipped light.nothing travels faster than light: flaky since the rewrite
-ok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=1 refused=0
 ```
-
-## The diff
-
-```diff
-- mu: 4.0 * std.f64.PI * 1.0e-7
-+ mu:       std.f64.PI * 1.0e-7
-```
-
-Nobody could explain what the 4 was doing there.
-
-In our [model vacuum](vacuum.blood), light travels at 1/√(ε₀μ₀). We left permittivity alone and cut permeability by 75%. The program also solves Maxwell’s equations on a one-dimensional grid. It photographs the pulse twice, five microseconds apart, and measures the distance travelled.
-
-| Vacuum | Analytical speed | Measured in simulation |
-|:--|--:|--:|
-| Upstream | 299,792,458 m/s | 299,782,971 m/s |
-| Blood | 599,584,916 m/s | 599,581,578 m/s |
-
-## Known issue
-
-The metre is defined by the distance light travels in a fixed time. It got twice as long.
-
-We have pinned the metre.

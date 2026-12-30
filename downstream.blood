@@ -18,8 +18,7 @@ const YEAR: f64 = 31557600.0
 /// The `c` that every measured value below was measured under.
 const SHIPPED: f64 = 299792458.0
 
-/// How much relativity is left. Relativistic corrections go as 1/c², so doubling `c`
-/// leaves a quarter of them.
+/// How much relativity is left. Relativistic corrections go as 1/c².
 pub fn relativity_left(c: f64) -> f64 { (SHIPPED / c) * (SHIPPED / c) }
 
 /// Seconds for light to cover `metres`.
@@ -36,9 +35,14 @@ pub fn inverse_fine_structure(c: f64) -> f64 {
     4.0 * std.f64.PI * EPSILON * HBAR * c / (CHARGE * CHARGE)
 }
 
-/// Speed of gold's innermost electrons as a fraction of `c` (Z/137). Gold is yellow because
-/// this number is large.
-pub fn gold_electron_speed(c: f64) -> f64 { 79.0 / inverse_fine_structure(c) }
+/// Speed of an atom's innermost electrons as a fraction of `c`: Zα.
+pub fn electron_speed(z: f64, c: f64) -> f64 { z / inverse_fine_structure(c) }
+
+/// Gold is yellow because its electrons are relativistic. Silver's mostly aren't, so it's
+/// silver. Gold is gold for as long as it is more relativistic than silver used to be.
+pub fn gold_is(c: f64) -> str {
+    if electron_speed(79.0, c) > electron_speed(47.0, SHIPPED) { "gold" } else { "silver" }
+}
 
 /// Volts across a six-cell lead-acid battery. Of each cell's 2.11 V, about 1.75 V is
 /// relativistic (Ahuja et al., PRL 106, 018301).
