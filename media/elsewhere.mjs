@@ -24,7 +24,9 @@ for (const [view, hash] of Object.entries({ home: 'still', phone: 'issue=phone&s
     await page.goto(`http://localhost:${server.address().port}/#${hash}`); await page.waitForFunction('window.done', null, { timeout: 120000, polling: 100 }); const took = Date.now() - began;
     if (!hash.endsWith('still')) await page.waitForTimeout(25000);
     const card = await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info'); return document.body.classList.contains('sorry') ? 'NO UNIVERSE' : info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown'; });
-    await page.screenshot({ path: `${out}/${name}-${view}.jpg`, type: 'jpeg', quality: 85, animations: 'disabled', timeout: 120000 });
+    const shot = await page.screenshot({ path: `${out}/${name}-${view}.jpg`, type: 'jpeg', quality: 85, animations: 'disabled', timeout: 120000 });
+    // The phone's screen is the one thing here that has to load a picture first.
+    if (view === 'phone') { const lit = await page.evaluate(async (jpg) => { const i = new Image(); i.src = `data:image/jpeg;base64,${jpg}`; await i.decode(); const c = document.createElement('canvas').getContext('2d'); c.drawImage(i, 0, 0); const d = c.getImageData(0, 0, 1, 1) && c.getImageData(700, 200, 40, 40).data; return d.reduce((a, b) => a + b, 0) / d.length; }, shot.toString('base64')); if (lit < 110) said.push(`the phone is off (${lit.toFixed(0)})`); }
     if (card === 'NO UNIVERSE') said.push(card); console.log(`${view}: ${took} ms, ${card}`);
   } catch (e) { said.push(e.message); }
   for (const line of new Set(said)) { complaints++; console.log(`::error::${name} ${view}: ${line.slice(0, 600).replaceAll('\n', ' ')}`); }

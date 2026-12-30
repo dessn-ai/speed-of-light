@@ -23,7 +23,7 @@ export function makeDeploy(light, $) {
     if (d.live()) {
       if (a && !b) return d.t < 1.5 ? 'Deployed.' : `Deployed. ${light.at(c()).carStarts ? 'No complaints so far.' : 'The car has stopped.'} The sunlight hasn’t changed, because it left before you did this.`;
       if (a && b) return 'The new sunlight has overtaken the old sunlight. You have both.';
-      if (b) return faster ? 'The last of the old sunlight has landed, and most of the sky went with it. Rollout complete.' : 'The new sunlight is here. Rollout complete.';
+      if (b) return faster ? 'The last of the old sunlight has landed, and most of the sky went with it. Rollout complete. You can still roll back.' : 'The new sunlight is here. Rollout complete.';
       return `You are out of old sunlight. The new sunlight will be here in ${long(wait() - d.t)}.`;
     }
     if (a && d.t >= d.rollback + Math.max(old(), wait() < 7200 ? wait() : 0)) return `The Sun is back. ${out >= 1 ? `It was out for ${clock(out)}. ` : ''}We’re calling this a success.`;

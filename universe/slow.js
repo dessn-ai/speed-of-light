@@ -28,7 +28,7 @@ export const speed = (k) => k * C < 1000 ? `${Number((k * C).toPrecision(3))} m/
 // Looking down from the overlook a beam is a line, whatever shape it is. So go up.
 const UP = [62, 480, 420];
 export const CRANE = { x: UP[0], y: UP[1], z: UP[2], yaw: Math.atan2(LAMP[0] - UP[0], UP[2] - LAMP[2]) / DEG, pitch: -26, fov: 58, near: 4 };
-export const DUSK = 18.75;
+export const DUSK = 18.75, OUTING = 18.6;
 export const rise = (k) => smooth(410, 250, toSlider(k));
 // Phones look further down, because the bottom half of a phone is controls.
 export const between = (home, k, upright) => { const t = rise(k), o = {}, to = { ...CRANE, pitch: CRANE.pitch - (upright ? 8 : 0) }; for (const key in home) o[key] = mix(home[key], to[key], t); return o; };
@@ -73,11 +73,11 @@ export function verges(count) {
 
 // You pedal the way you always do, and it always feels like eight metres a second: by your own watch, that is the
 // road you cover, in either universe. By anyone else's you are only ever approaching c, and your watch is slow.
-const EFFORT = 8;
+const EFFORT = 8, SETOFF = 62; // from the first place you can see where you're going
 export function bicycle() {
   const b = { on: false, pedalling: false, s: 0, effort: 0, mine: 0, theirs: 0, arrived: false };
   return Object.assign(b, {
-    start(from = 0) { if (!b.on || b.arrived) Object.assign(b, { s: from, effort: from ? EFFORT : 0, mine: 0, theirs: 0, arrived: false }); b.on = b.pedalling = true; },
+    start(from = SETOFF) { if (!b.on || b.arrived) Object.assign(b, { s: from, effort: from > SETOFF ? EFFORT : 0, mine: 0, theirs: 0, arrived: false }); b.on = b.pedalling = true; },
     stop() { b.pedalling = false; },
     off() { Object.assign(b, { on: false, pedalling: false, effort: 0 }); },
     // Returns how much each universe's clock moved while yours moved by dt.
@@ -102,7 +102,7 @@ export const reading = (b) => [seconds(b.mine), seconds(b.theirs)];
 export function rideCaption(b, light, k) {
   const v = light.cycling(b.effort, light.c * k), g = 1 / Math.sqrt(1 - v * v);
   if (b.arrived) return b.theirs - b.mine > 1 ? `That took you ${seconds(b.mine)}. The clocks along the road say ${seconds(b.theirs)}.` : `That took ${seconds(b.mine)}, and everybody agrees.`;
-  return v < 1e-3 ? 'You are not doing a noticeable fraction of the speed of light.' : `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.`;
+  return v < 1e-3 ? b.pedalling && b.effort < 7 ? 'You’ve set off.' : 'You are not doing a noticeable fraction of the speed of light.' : `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.`;
 }
 // Standing back a little, so the car is on the right and its lights have somewhere to go.
 export const LAMPLIGHT = { x: 0.9, y: 62.5, z: 1.4, yaw: -13, pitch: -11, fov: 58, near: 0.25 };

@@ -12,6 +12,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; t
 canvas:active { cursor: grabbing; }
 
 #tip { position: fixed; z-index: 3; left: 0; top: 0; padding: 6px 11px; border-radius: 8px; background: var(--panel); font-size: 14px; white-space: nowrap; pointer-events: none; }
+#tip.offer { pointer-events: auto; font-weight: 600; animation: patience .35s; }
 
 #loading { position: fixed; inset: 0; display: grid; place-content: center; color: var(--soft); transition: opacity .5s; animation: patience .4s .5s backwards; pointer-events: none; }
 @keyframes patience { from { opacity: 0; } }
@@ -36,13 +37,13 @@ body:not(.ready) :is(#seam, header, footer) { opacity: 0; }
 
 body::before { content: ''; position: fixed; z-index: 1; inset: 0 0 auto; height: 170px; background: linear-gradient(rgb(6 10 18 / .30), transparent); pointer-events: none; }
 header { z-index: 3; position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: max(20px, env(safe-area-inset-top)) 24px 0; pointer-events: none; text-shadow: 0 1px 10px rgb(0 0 0 / .35); }
-#deploy i { font-style: normal; }
-#deploy { margin-left: auto; margin-right: 26px; }
 header > * { pointer-events: auto; text-decoration: none; font-weight: 600; padding: 6px 0; }
 header > *:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
 #list { position: fixed; z-index: 4; top: 64px; right: 16px; width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 88px); overflow: auto; background: var(--panel); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 6px; }
 #list ol { list-style: none; padding: 0; }
+#list [hidden] { display: none; } #list .passes { opacity: .5; } #others { color: var(--soft); }
+@media (min-width: 900px) { #list:not(.few) { width: 590px; } #list:not(.few) ol { display: grid; grid-auto-flow: column; grid-template: repeat(var(--rows), auto) / 1fr 1fr; } }
 #list button { width: 100%; display: block; padding: 7px 12px 8px; border-radius: 9px; line-height: 1.3; }
 #list button:hover, #list button[aria-current=true] { background: rgb(255 255 255 / .11); }
 #list button span { display: block; color: var(--soft); font-size: 13px; }
@@ -68,10 +69,10 @@ footer { z-index: 2; position: fixed; left: 0; right: 0; bottom: 0; padding: 72p
 #caption { text-align: center; margin-bottom: 14px; text-shadow: 0 1px 10px rgb(0 0 0 / .4); text-wrap: balance; }
 .slow:not(.riding) .grip { top: 36%; } body:has(#note:not([hidden])) .grip { top: min(73%, calc(100% - 218px)); } .grip { transition: transform .18s ease, top .7s ease; } /* out of the lighthouse's way, and then the ring's */
 .hands { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
-.slow #slower, body:not(.slow) .hands button:not(#slower), body:has(#note:not([hidden])) #slower { display: none; }
+.slow #slower, body:not(.slow) .hands button:not(#slower, #deploy), body:has(#note:not([hidden])) :is(#slower, #deploy), .hands:has(#off:not([hidden])) #deploy { display: none; }
 .hands button { pointer-events: auto; padding: 7px 15px 8px; border-radius: 999px; font-size: 14px; font-weight: 600; line-height: 1.3; background: rgb(255 255 255 / .14); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .hands [hidden] { display: none; } .hands i { font-style: normal; } .hands button { white-space: nowrap; }
-#slower { background: rgb(255 255 255 / .24); } .hands button:hover { background: rgb(255 255 255 / .32); }
+:is(#slower, body:not(.slow) #deploy) { background: rgb(255 255 255 / .24); } .hands button:hover { background: rgb(255 255 255 / .32); }
 .hands button[aria-pressed=true] { background: #fff; color: #10182b; }
 .dials { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 36px; max-width: 980px; margin: 0 auto; pointer-events: auto; align-items: start; }
 .dial { display: grid; grid-template-columns: 1fr auto; font-size: 14px; }
@@ -111,7 +112,6 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   header { padding-left: 16px; padding-right: 16px; }
   footer { padding-left: 16px; padding-right: 16px; }
   .dials { grid-template-columns: 1fr; gap: 6px; }
-  #deploy { margin-right: 18px; }
   #rollout { padding: 16px 16px 14px; }
   .grip { top: 46%; } .slow:not(.riding) .grip { top: 30%; } body:has(#note:not([hidden])) .grip { top: 16.5%; } /* and out from under the note */
   .slow:not(.riding):has(#note:not([hidden])) .grip { top: 16%; }
@@ -123,7 +123,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   body:has(#note:not([hidden])) .time { display: none; } /* the note has already said when it is */
   #assign, #knob { padding: 8px 0; margin: -8px 0; }
   #note dd { font-size: 20px; }
-  #deploy i { display: none; }
+  .slow .hands i { display: none; }
 }
 @media (max-height: 480px) and (orientation: landscape) { /* a phone on its side */
   footer { padding-top: 40px; padding-bottom: max(10px, env(safe-area-inset-bottom)); } footer .dials { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 28px; }

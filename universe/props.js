@@ -7,7 +7,7 @@ import { ARRIVED, angles } from './clock.js';
 const [LX, , LZ] = LIGHTHOUSE, ROCK = height(LX, LZ) - 0.3;
 export const WALL = [-4.62, 60, -3.3], TOP = 60.746;
 export const CAR = { at: [4.7, 60, -8.4], turn: 0.42 };
-export const POLES = [[1.05, 59.98, -6.4], [2.0, 59.98, -6.4]];
+export const POLES = [[-0.35, 59.98, -6.4], [1.75, 59.98, -6.4]]; // one for each side of the seam
 export const SPOTS = { radio: [-2.62, TOP, -3.36], thermometer: [-2.02, TOP, -3.38], clock: [-1.76, TOP, -3.33], butterfly: [-1.5, TOP, -3.23], bubbles: [-1.06, TOP, -3.36], ring: [-0.74, TOP, -3.24], mug: [-0.36, TOP, -3.32], phone: [-0.373, TOP, -3.2438] };
 export const AIR = 20; // °C, and it is not going to change
 
@@ -109,6 +109,6 @@ export function pole() {
 // Things you can point at: which issue they are about, where they are and how big, in metres.
 export const POINTS = [
   { id: 'car', at: [4.6, 60.75, -8.3], size: 1.5 }, ...POLES.map(([x, y, z]) => ({ id: 'metre', at: [x, 60.7, z], size: 0.35 })), { id: 'radio', at: [-2.61, 60.81, -3.36], size: 0.11 }, { id: 'mercury', at: [-2.02, 60.86, -3.38], size: 0.11 },
-  { id: 'butterfly', at: [-1.5, 60.76, -3.23], size: 0.07 }, { id: 'bubble', at: WAND, size: 0.07 }, { id: 'gold', at: [-0.74, 60.78, -3.24], size: 0.05 }, { id: 'phone', at: [-0.375, 60.78, -3.25], size: 0.08 },
+  { id: 'butterfly', at: [-1.5, 60.76, -3.23], size: 0.07 }, { id: 'bubble', at: WAND, size: 0.07 }, { id: 'clock', at: [-1.759, 60.8, -3.309], size: 0.06 }, { id: 'gold', at: [-0.74, 60.78, -3.24], size: 0.05 }, { id: 'phone', at: [-0.375, 60.78, -3.25], size: 0.08 },
   { id: 'lighthouse', at: [LAMP[0], LAMP[1] - 8, LAMP[2]], size: 9 }, { id: 'mountains', at: [12500, 1500, -27000], size: 3200 },
 ];

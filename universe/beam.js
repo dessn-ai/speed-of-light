@@ -138,6 +138,11 @@ void main() {
     float size = max(0.55 / R, uPixelAngle * 1.1), I = slab(w.y / R) * sweep(turns(w, R / C, u), WIDE * 1.4) + 0.0004;
     L += 0.35 * ARC * uLampE[u] * I * exp(-0.5 * off * off / (size * size)) / (6.2832 * size * size * R * R) * exp(-R * dim);
   }
+  // The car's, if they're pointing your way. Most of what you see around a bright light is your own eye (Holladay, 1926).
+  if (uHeadE[u] > 0.0) for (int i = 0; i < 2; i++) {
+    vec3 q = uHeadlight[i] - uCam; float r = length(q), ahead = max(0.0, -dot(q / r, uAim)), off = degrees(acos(clamp(dot(d, q / r), -1.0, 1.0)));
+    L += FILAMENT * pow(vec3(uLamp[u]), vec3(0.91, 1.05, 1.23)) * uHeadE[u] * (0.004 + 0.10 * pow(ahead, 5.0)) * lit(uClock[u] - r / C, u) / (r * r) * (3.0 / (off * off + 0.25) + 0.5 / (off * off + 9.0));
+  }
   o = vec4(max(shifted(vec4(L, L.r * 1.5), d), vec3(0)), far);
 }`;
 

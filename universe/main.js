@@ -18,7 +18,7 @@ const { toSlider, fromSlider } = Slow;
 const grouped = (x) => Math.round(x).toLocaleString('en-US');
 const times = (k) => `${k < 10 ? k.toFixed(2) : k < 1000 ? k.toFixed(1) : grouped(Number(k.toPrecision(3)))}×`;
 
-let introduce, light, scene, gl, deploy, dazzled = null;
+let tour = () => {}, touring = null, light, scene, gl, deploy, dazzled = null;
 const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], official: Clock.ARRIVED, look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]], bangs: [], fired: 0 };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const eye = () => [state.camera.x, state.camera.y, state.camera.z];
@@ -57,7 +57,7 @@ function label() {
   $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? 'Go again' : 'Keep going' : 'Cycle'; $('cycle').lastChild.hidden = bike.on; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
   const same = name === 'c';
   const news = state.k < Slow.MOCKED && !bike.on && Firework.news(state.bangs, state.clocks[1], eye(), c).now;
-  $('caption').textContent = scene && !scene.parts.car_body ? 'The car hasn’t arrived yet.' : news ? Firework.caption(news) : bike.on ? Slow.rideCaption(bike, light, state.k) : same ? 'Same place, same weather, same time, same light.' : `Same place, same weather, same time. The light on the right is ${times(Math.max(state.k, 1 / state.k))} ${state.k > 1 ? 'faster' : 'slower'}.${state.k < Slow.MOCKED ? ' Air and atoms are mocked below 0.4×.' : ''}`;
+  $('caption').textContent = scene && !scene.parts.car_body ? 'The car hasn’t arrived yet.' : news ? Firework.caption(news) : bike.on ? Slow.rideCaption(bike, light, state.k) : same ? 'Same place, same weather, same time, same light.' : named(state.k) === 'Blood' ? `On the right, the speed of light has been rewritten in Blood, a programming language. It left out a π. It’s now ${times(state.k)} faster.` : `Same place, same weather, same time. The light on the right is ${times(Math.max(state.k, 1 / state.k))} ${state.k > 1 ? 'faster' : 'slower'}.${state.k < Slow.MOCKED ? ' Air and atoms are mocked below 0.4×.' : ''}`;
   const h = ((state.hour % 24) + 24) % 24, m = Math.floor(h * 60 + 0.5) % 1440;
   $('timeOut').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   $('seam').style.left = `${state.split * 100}%`; $('seam').setAttribute('aria-valuenow', Math.round(state.split * 100));
@@ -83,17 +83,20 @@ function tell(issue, v = facts()) {
   const n = $('note'), ok = passes(issue, v), [a, b] = issue.numbers(v), [dt1, dd1, dt2, dd2] = n.querySelector('dl').children;
   n.querySelector('h2').textContent = say(issue.title, ok ? { ...v, ...blood } : v);
   dt1.textContent = say(issue.label, v); dt2.textContent = say(issue.other, v) ?? (v.name === 'c' ? 'Also c' : `In ${v.name === 'Faster' || v.name === 'Slower' ? 'this one' : v.name}`); dd1.textContent = a; dd2.textContent = b;
-  n.querySelector('p').textContent = ok ? v.normal.why : issue.why(v); n.querySelector('small').textContent = ok ? v.normal.status : say(issue.status, v);
+  n.querySelector('p').textContent = ok ? v.normal.why : issue.why(v); n.querySelector('small').textContent = scene && !scene.parts.car_body ? 'Hasn’t arrived yet' : ok ? v.normal.status : say(issue.status, v);
   Radio.hear(issue.radio && 1000 * v.after.wavelength, state.split, n.querySelector('small'));
 }
 let blood; // what the issues are called when there are none
 function tally() {
-  const v = facts(); $('count').textContent = issues.filter((i) => !passes(i, v)).length;
-  for (const b of $('list').querySelectorAll('button')) {
+  const v = facts(), listed = issues.filter((i) => !i.quiet), live = listed.filter((i) => !passes(i, v)).length, rest = listed.length - live; $('count').textContent = live;
+  for (const b of $('list').querySelectorAll('[data-id]')) {
     const issue = issues.find((i) => i.id === b.dataset.id), ok = passes(issue, v), then = { ...v, official: null, hour: issue.hour, up: sunAt(issue.hour)[1] }; // as it will be when you get there
-    b.firstChild.textContent = say(issue.title, ok ? { ...then, ...blood } : then); b.lastChild.textContent = ok ? v.normal.status : say(issue.status, then);
+    b.firstChild.textContent = say(issue.title, ok ? { ...then, ...blood } : then); b.lastChild.textContent = ok ? v.normal.status : say(issue.status, then); b.classList.toggle('passes', ok); b.parentNode.hidden = issue.quiet || ok && !everything;
   }
+  const others = $('others'); others.parentNode.hidden = !rest || everything; others.textContent = `${rest} ${live ? 'others ' : ''}${v.mocked ? 'pass, with mocks' : 'can’t be reproduced'}`;
+  const shown = everything ? listed.length : live + (rest ? 1 : 0); $('list').classList.toggle('few', shown < 11); $('list').style.setProperty('--rows', shown < 11 ? shown : Math.ceil(shown / 2));
 }
+let everything = false; // whether to list the ones with nothing wrong with them too
 // An issue can borrow the speed of light, but it has to give it back.
 function lend(k) {
   if (k) { state.lent ??= goal.k ?? state.k; goal.k = k; } else if (state.lent) { goal.k = state.lent; state.lent = null; }
@@ -105,8 +108,8 @@ function open(issue) {
   lend(issue.k?.(light));
   hush(); if (issue.fire) { state.fired = 0; setTimeout(() => { if (state.issue === issue) celebrate(); }, still ? 0 : 900); }
   if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.look = ahead(); goal.camera = bike.camera(state.look); }
-  for (const b of $('list').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.id === issue.id);
-  if (innerWidth < 900) toggle(false);
+  for (const b of $('list').querySelectorAll('[data-id]')) b.setAttribute('aria-current', b.dataset.id === issue.id);
+  toggle(false); touring = null; // they've got the idea
 }
 function close() {
   if (state.issue?.fire) hush();
@@ -123,7 +126,7 @@ function follow(always) {
   if (always || slow || state.camera.y > HOME.y + 0.1) goal.camera = home(k);
   if (state.timeless && (slow || state.day !== null)) { state.day ??= goal.hour ?? state.hour; goal.hour = mix(state.day, Slow.DUSK, Slow.rise(k)); if (!slow) state.day = null; }
 }
-function toggle(show = $('list').hidden) { $('list').hidden = !show; $('issues').setAttribute('aria-expanded', show); }
+function toggle(show = $('list').hidden) { if (everything) { everything = false; tally(); } $('list').hidden = !show; $('issues').setAttribute('aria-expanded', show); }
 
 // ---- fireworks ----
 
@@ -141,6 +144,7 @@ function fire(spots, later = 0, least = 0) {
 function hush() { if (state.bangs.length) { state.bangs = []; Firework.hush(); } }
 // One for each side, and again when the first one gets here, so that you can see both at once.
 function celebrate() {
+  if (bike.on) { fire([[0.5, 0.2]], 0, 1100); state.fired++; return; }
   const s = goal.split ?? state.split, note = state.issue && upright() ? $('note').getBoundingClientRect().top : 0, y = note ? (100 + note) / 2 / innerHeight : upright() ? 0.27 : 0.34,
     least = note ? Math.min(800, 130 * innerHeight / Math.tan(state.camera.fov * wide() * DEG / 2) / (note - 90)) : 0, apart = upright() ? 0.24 : 0.17, spots = [[Math.max(0.1, s - apart), y], [Math.min(0.9, s + apart), y + 0.02]];
   fire(spots, 0, least); const b = state.bangs.at(-1), late = Firework.away(b, eye()) / (light.c * state.k); if (!still && late > 1.5 && late < 30) fire(spots, late, least); state.fired++;
@@ -181,13 +185,20 @@ function controls() {
     }
     return best;
   };
-  const show = (hit) => {
-    const tip = $('tip'); tip.hidden = !hit; if (!hit) return; tip.textContent = say(issues.find((i) => i.id === hit.id).title, facts());
-    tip.style.transform = `translate(${clamp(hit.px, 90, innerWidth - 90)}px, ${Math.max(70, hit.py - Math.min(hit.r, 120) - 12)}px) translate(-50%, -100%)`;
+  let tipped = 100; const show = (hit, offer = false) => {
+    const tip = $('tip'); tip.hidden = !hit; tip.classList.toggle('offer', offer); if (!hit) return; const says = say(issues.find((i) => i.id === hit.id).title, facts()); if (tip.textContent !== says) { tip.textContent = says; tipped = tip.offsetWidth / 2 + 8; }
+    tip.style.transform = `translate(${clamp(hit.px, tipped, innerWidth - tipped)}px, ${Math.max(70, hit.py - Math.min(hit.r, 120) - 12)}px) translate(-50%, -100%)`;
   };
-  const point = (e) => { const hit = e && find(e); view.style.cursor = hit ? 'pointer' : ''; show(hit); };
-  // Once, near the start: things here have something to say for themselves.
-  introduce = () => { const car = onScreen(POINTS[0], 18); if (!car || state.issue || deploy.on || bike.on || state.k < Slow.MOCKED || car.px > innerWidth + car.r) return; show(car); const off = () => { show(null); removeEventListener('pointerdown', off, true); clearTimeout(t); }, t = setTimeout(off, 5000); addEventListener('pointerdown', off, true); };
+  let pointed = null; const point = (e) => { pointed = e && find(e); view.style.cursor = pointed ? 'pointer' : ''; if (pointed || !touring) show(pointed); };
+  // Until you've opened one, things here take turns to say what's wrong with them.
+  const TURN = 3.8, REST = 0.8, order = ['car', 'phone', 'clock', 'metre', 'butterfly', 'lighthouse', 'radio', 'gold', 'mountains'].map((id) => POINTS.find((p) => p.id === id)).filter(Boolean);
+  tour = () => {
+    if (!touring || pointed) return; if (state.issue || deploy.on || bike.on || state.k < Slow.MOCKED || !$('list').hidden) return show(null);
+    const t = state.t - touring.since, spots = order.map((p) => onScreen(p, 18)).filter((s) => s && s.px > 30 && s.px < innerWidth - 30 && s.py > 90 && s.py < innerHeight * 0.72); if (!spots.length) return show(null);
+    const turn = Math.floor(t / TURN); if (turn >= spots.length) { touring = null; return show(null); }
+    show(t % TURN > TURN - REST ? null : touring.at = spots[turn % spots.length], true);
+  };
+  $('tip').onclick = () => { if (touring?.at) open(issues.find((i) => i.id === touring.at.id)); };
   let look = null, tapping = true; const held = (e) => [e.clientX, e.clientY, ...(bike.on ? state.look : [state.camera.yaw, state.camera.pitch])];
   view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); look = held(e); tapping = true; });
   view.addEventListener('pointermove', (e) => {
@@ -215,7 +226,7 @@ function controls() {
     b.onclick = () => { goal.k = k; state.lent = null; follow(); }; $('ticks').append(b);
   }
   $('cycle').onclick = () => {
-    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride ?? 0); else { state.lent = null; if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : 0); state.look = ahead(); goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; if (state.k * light.c > 60) goal.k = Slow.TICKS[0][1]; }
+    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride); else { state.lent = null; if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : undefined); if (state.timeless) { state.day ??= goal.hour ?? state.hour; goal.hour = Slow.OUTING; } state.look = ahead(); goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; if ((goal.k ?? state.k) * light.c > 12) goal.k = Slow.TICKS[0][1]; }
     label();
   };
   $('firework').onclick = celebrate;
@@ -241,6 +252,7 @@ function controls() {
     const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('span');
     b.append('', s); b.dataset.id = issue.id; b.onclick = () => open(issue); li.append(b); $('list').firstElementChild.append(li);
   }
+  { const li = document.createElement('li'), b = document.createElement('button'); b.id = 'others'; b.onclick = () => { everything = true; tally(); }; li.append(b); $('list').firstElementChild.append(li); }
 }
 
 // ---- time ----
@@ -271,7 +283,7 @@ export function frame(now) {
   if (bike.on) { (goal.camera ? goal : state).camera = bike.camera(state.look); if (still || Math.floor(state.t * 5) !== Math.floor((state.t - dt) * 5)) label(); }
   if (state.bangs.length && Math.floor(state.t * 4) !== Math.floor((state.t - dt) * 4)) label();
   if (deploy.on) deploy.tick(dt);
-  pace(dt);
+  tour(); pace(dt);
   render(); requestAnimationFrame(frame);
 }
 // The radio clock on the wall. While its card is open the figures keep up, and only the figures.
@@ -334,7 +346,7 @@ async function start() {
   if (plain) state.split = 0.97; // starts out as the world you know
   const shown = performance.now(); render(); document.body.classList.add('ready'); window.done = 1; label();
   if (plain) setTimeout(() => { if (state.split === 0.97) goal.split = 0.5; }, 900);
-  scene.rest.then(() => { label(); if (plain) setTimeout(introduce, Math.max(700, 3400 - performance.now() + shown)); });
+  scene.rest.then(() => { label(); if (plain) setTimeout(() => { if (!state.issue) touring = { since: state.t, at: null }; }, Math.max(700, 3400 - performance.now() + shown)); });
   if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }
 }
 start().catch((e) => { // if we can't draw a universe, we have a photo of one

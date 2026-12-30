@@ -5,9 +5,9 @@
 <base href="../">
 <title>The gold looks cheap</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="This issue has been assigned to you. Status: refund requested.">
+<meta name="description" content="This issue has been assigned to you. Status: still heavy.">
 <meta property="og:title" content="The gold looks cheap">
-<meta property="og:description" content="This issue has been assigned to you. Status: refund requested.">
+<meta property="og:description" content="This issue has been assigned to you. Status: still heavy.">
 <meta property="og:image" content="https://dessn-ai.github.io/speed-of-light/gold/card.jpg">
 <meta property="og:url" content="https://dessn-ai.github.io/speed-of-light/gold/">
 <meta name="twitter:card" content="summary_large_image">
@@ -38,7 +38,7 @@
 <canvas id="view" aria-label="A coastal overlook, seen in two universes at once"></canvas>
 
 <p id="loading">Loading the universe. It’s 2 MB.</p>
-<div id="tip" hidden></div>
+<button id="tip" tabindex="-1" hidden></button>
 
 <div id="seam" role="slider" tabindex="0" aria-label="Divider between the two universes" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
   <div class="side before"><b id="nameA">c</b><span id="speedA"></span></div>
@@ -48,7 +48,6 @@
 
 <header>
   <a class="repo" href="https://github.com/dessn-ai/speed-of-light">speed-of-light</a>
-  <button id="deploy">Deploy<i> to everyone</i></button>
   <button id="issues" aria-expanded="false" aria-controls="list"><span id="count">0</span> known issues</button>
 </header>
 
@@ -79,7 +78,7 @@
 
 <footer>
   <p id="caption"></p>
-  <div class="hands"><button id="slower">Slow it down</button><button id="headlights" aria-pressed="true">Headlights</button><button id="firework">Firework</button><button id="cycle"><span>Cycle</span><i> to the lighthouse</i></button><button id="off" hidden>Get off</button></div>
+  <div class="hands"><button id="slower">Slow it down</button><button id="deploy">Deploy<i> to everyone</i></button><button id="headlights" aria-pressed="true">Headlights</button><button id="firework">Firework</button><button id="cycle"><span>Cycle</span><i> to the lighthouse</i></button><button id="off" hidden>Get off</button></div>
   <div class="dials">
     <label class="dial speed"><span>Speed of light</span><output id="speedOut"></output>
       <input id="speed" type="range" min="0" max="1000" step="1" aria-label="Speed of light on the right">

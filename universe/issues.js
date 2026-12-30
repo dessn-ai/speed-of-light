@@ -35,6 +35,7 @@ export const NORMAL = { status: 'Cannot reproduce', why: 'Everything looks norma
 export const MOCKED = { status: 'Passes, with mocks', why: 'At this speed the air would be soup, and nobody knows what the atoms would do. We mocked both. With the mocks in, this one passes.' };
 
 // `late` ones are about light taking its time, which is never mocked.
+// `quiet` ones aren't in the list. You have to run into them.
 // Every issue: a title, a pair of numbers with a label, a reason and a status. `fast` is whether light sped up.
 export const issues = [
   {
@@ -68,7 +69,7 @@ export const issues = [
     id: 'sky', camera: { yaw: 6, pitch: 9, fov: 56 }, hour: 14.2,
     title: ({ fast, after }) => after.sky < 0.3 ? 'The sky is missing' : fast ? 'The sky is fading' : 'There’s too much sky',
     label: 'Sky', numbers: ({ before, after }) => [x(before.sky), x(after.sky)],
-    why: ({ name }) => `A blue sky is sunlight scattered by air, and scattering goes as 1/c⁴. ${name === 'Blood' ? 'We took out one π and lost two.' : 'It adds up quickly, in both directions.'}`,
+    why: ({ name }) => `A blue sky is sunlight scattered by air, and scattering goes as 1/c⁴. ${name === 'Blood' ? 'We took out one π. The sky lost two.' : 'It adds up quickly, in both directions.'}`,
     status: 'Working as intended',
   },
   {
@@ -89,7 +90,7 @@ export const issues = [
     id: 'firework', late: true, fire: true, camera: { ...CRANE, aim: LAMP, wide: 0.86 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
     title: ({ after, seen }) => after.c > 1e6 ? 'The firework is on time' : !seen ? 'The firework is late' : `The ${seen.name} firework is ${after.c > 600 ? `mostly ${seen.name}` : 'every colour'}`,
     label: ({ after, seen }) => seen && after.c < 1e6 ? 'Its stars set off at' : 'Light gets here in', numbers: ({ light, before, after, seen }) => [before, after].map((u) => seen && after.c < 1e6 ? share(light.cycling(150, u.c)) : `${brief(light.latency(620, u.c))}\u00a0s`),
-    why: ({ k, after, seen }) => after.c > 1e6 ? 'It looks the same on both sides, and it happens when you press the button.' : !seen ? `It went off on both sides at once. ${after.c > 343 ? 'The light on the right is still on its way.' : `We mocked the air, so sound still does 343\u00a0m/s. Light does ${speed(k).replace(' m/s', '')}.`}` : after.c > 600 ? 'The stars coming at you look slightly less red, and the ones leaving slightly more. You’d need slower light to notice.' : `Every star in it burns the same ${seen.name}. The ones coming at you look bluer, and some leave the visible range altogether. They calm down as they slow down.`,
+    why: ({ k, after, seen }) => after.c > 1e6 ? 'It looks the same on both sides, and it happens when you press the button.' : !seen ? `It went off on both sides at once. ${after.c > 343 ? 'The light on the right is still on its way.' : `We mocked the air, so sound still does 343\u00a0m/s. Light does ${speed(k).replace(' m/s', '')}.`}` : after.c > 600 ? 'The stars coming at you look slightly less red, and the ones leaving slightly more. You’d need slower light to notice.' : `Every star in it burns the same ${seen.name}. The ones coming at you look bluer, and some leave the visible range altogether. They go back to ${seen.name} as they slow down.`,
     status: ({ after, seen }) => after.c > 1e6 ? 'Needs slower light' : !seen ? 'In transit' : after.c > 600 ? 'Within tolerance' : `It was ${seen.name} when it left`,
   },
   {
@@ -97,7 +98,7 @@ export const issues = [
     title: ({ after }) => after.goldEdge > 2.55 ? 'The gold looks cheap' : after.goldEdge > 2.3 ? 'The gold is fine for now' : 'The gold is turning into copper',
     label: 'Gold is', numbers: ({ before, after }) => [gold(before.goldEdge), gold(after.goldEdge)],
     why: ({ fast, after }) => `Gold is yellow because its electrons are fast enough, compared with light, for relativity to matter. ${after.goldEdge > 2.3 && after.goldEdge < 2.55 ? 'They still are.' : fast ? 'Light has pulled ahead, so now it reflects nearly every colour, like silver, which costs less.' : 'Light has slowed down, so it matters more.'}`,
-    status: ({ after }) => after.goldEdge > 2.3 && after.goldEdge < 2.55 ? 'Monitoring' : 'Refund requested',
+    status: ({ after }) => after.goldEdge > 2.3 && after.goldEdge < 2.55 ? 'Monitoring' : 'Still heavy',
   },
   {
     id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.36, k: (light) => 9 / light.c, ride: 70,
@@ -131,14 +132,14 @@ export const issues = [
     title: ({ after }) => after.mercuryMelts > 20 ? 'The thermometer is stuck' : after.mercuryMelts < -273 ? 'The mercury won’t freeze' : 'The thermometer is fine for now',
     label: 'Mercury melts at', numbers: ({ before, after }) => [degrees(before.mercuryMelts), degrees(after.mercuryMelts)],
     why: ({ after }) => after.mercuryMelts > 20 ? 'Mercury is only liquid at room temperature because of relativity. It’s 20\u00a0°C out here, so this is now a small metal rod, and the temperature is 20\u00a0°C until further notice.' : after.mercuryMelts < -273 ? 'Mercury is only liquid at room temperature because of relativity. There’s so much of it now that we can’t find a temperature where it stops.' : 'Mercury is only liquid at room temperature because of relativity. At this speed there’s still enough of it to go round.',
-    status: ({ after }) => after.mercuryMelts > 20 ? 'Warm it up and try again' : 'Monitoring',
+    status: ({ after }) => after.mercuryMelts > 20 ? 'Correct at 20\u00a0°C' : 'Monitoring',
   },
   {
     id: 'radio', radio: true, camera: { x: -2.62, y: 60.88, z: -2.86, target: [-2.61, 60.80, -3.36], fov: 30, near: 0.03, limit: [34, 14] }, hour: 13.4, anchor: [0.62, 0.46],
     title: ({ after }) => after.wavelength > 1.7 || after.wavelength < 0.53 ? 'The radio is off the end of the dial' : 'The radio is playing something else',
     label: 'Aerial tuned to', numbers: ({ before, after }) => [before, after].map((u) => `${Math.round(1000 * u.wavelength).toLocaleString('en-US')}\u00a0kHz`),
     why: ({ after }) => `Nobody touched the dial. The coil behind it got ${after.wavelength > 1 ? 'weaker' : 'stronger'}, so the same spot tunes in somewhere else. ${after.wavelength > 1.7 ? 'This dial stops at 1,700.' : after.wavelength < 0.53 ? 'This dial starts at 530.' : 'It might be better.'}`,
-    status: 'Turn it off and on again',
+    status: ({ after }) => after.wavelength > 1.7 || after.wavelength < 0.53 ? 'Needs a longer dial' : 'Reception varies',
   },
   {
     id: 'loophole', late: true, camera: { ...CRANE, pitch: CRANE.pitch + 3, fov: 50, aim: LAMP }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
@@ -151,7 +152,7 @@ export const issues = [
     id: 'rainbow', camera: { yaw: 14, pitch: 7.5, fov: 58 }, hour: 8.1,
     title: 'The rainbow is fine',
     label: 'Rainbow', numbers: () => ['42°', '42°'],
-    why: ({ k }) => `Its size only depends on how far water bends light, and that didn’t change. We don’t know how this one got through. The faint stripes inside it moved ${k > 1 ? 'apart' : 'closer together'}, if you need something to report.`,
+    why: ({ k }) => `Its size only depends on how far water bends light, and that didn’t change. We don’t know how this one got through. The faint stripes inside it moved ${k > 1 ? 'apart' : 'closer together'}.`,
     status: 'No action needed',
   },
   {
@@ -162,14 +163,14 @@ export const issues = [
     status: 'Checked with a tape measure',
   },
   {
-    id: 'sun', camera: { yaw: -34, pitch: 14, fov: 50 }, hour: 15.9,
+    id: 'sun', quiet: true, camera: { yaw: -34, pitch: 14, fov: 50 }, hour: 15.9,
     title: ({ fast, after }) => `The Sun is ${pi(fast ? 1 / after.glow : after.glow)} times ${fast ? 'dimmer' : 'brighter'}`,
     label: 'Sun', numbers: ({ before, after }) => [x(before.glow), x(after.glow)],
     why: ({ fast }) => `Hot things glow ${fast ? 'less' : 'more'} when light is ${fast ? 'faster' : 'slower'}. Your eyes adjust, so you might not notice.`,
     status: ({ fast }) => fast ? 'Closed. Nobody reported it' : 'Reported by plants',
   },
   {
-    id: 'infrared', camera: { yaw: 14, pitch: -4, fov: 38 }, hour: 14.6,
+    id: 'infrared', quiet: true, camera: { yaw: 14, pitch: -4, fov: 38 }, hour: 14.6,
     title: ({ after }) => 400 * after.wavelength > 700 ? 'Everything visible is infrared' : `Green light is technically ${hue(550 * after.wavelength) === 'green' ? 'still green' : hue(550 * after.wavelength)}`,
     label: 'Green light', numbers: ({ before, after }) => [before, after].map((u) => `${Math.round(550 * u.wavelength)}\u00a0nm`),
     why: () => 'That’s its wavelength now. It still looks green. Your eyes are made of atoms, atoms only care about energy, and the energy didn’t change.',
@@ -183,10 +184,10 @@ export const issues = [
     status: ({ fast }) => fast ? 'Can’t reproduce during the day' : 'Blocked by air',
   },
   {
-    id: 'metre', late: true, official: true, camera: { x: 0.6, y: 61.4, z: -2.7, target: [1.525, 60.85, -6.4], fov: 40, limit: [30, 16] }, hour: 11.2, anchor: [0.62, 0.5],
+    id: 'metre', late: true, official: true, camera: { x: 1.15, y: 61.4, z: -1.9, target: [0.7, 60.85, -6.4], fov: 40, wide: 1.08, limit: [30, 16] }, hour: 11.2, anchor: [0.62, 0.5],
     title: 'The speed of light hasn’t changed',
     label: 'Metres a second', numbers: ({ light, before, after }) => [before, after].map((u) => Math.round(u.c / light.metre(u.c)).toLocaleString('en-US')),
-    why: ({ fast }) => `The metre is defined as how far light goes in 1/299,792,458 of a second. Light goes ${fast ? 'further' : 'less far'} now, so the metre got ${fast ? 'longer' : 'shorter'}. It comes out the same.`,
+    why: ({ name, fast }) => `The metre is defined as how far light goes in 1/299,792,458 of a second. Light goes ${fast ? 'further' : 'less far'} now, so the metre got ${fast ? 'longer' : 'shorter'}. ${name === 'Blood' ? 'We used an old second. With a new one the poles would be seven metres.' : 'It comes out the same.'}`,
     status: 'Works as defined',
   },
 ];
