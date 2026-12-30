@@ -212,8 +212,8 @@ function controls() {
   // The tip of the beam on the left, and a bit of light trying to get somewhere on the right. One of them is faster.
   const tags = ['', ''].map(() => { const t = document.createElement('span'); t.className = 'tag'; t.hidden = true; document.body.append(t); return t; });
   const pin = (tag, at, right, text, back = false) => {
-    const p = at && onScreen({ at }, 0), seam = state.split * innerWidth, floor = upright() && state.issue ? $('note').getBoundingClientRect().top : innerHeight * 0.8, ok = p && p.py > (!bike.on ? 60 : upright() ? 124 : 150) && p.py < floor && (right ? p.px > seam && p.px < innerWidth : p.px < seam && p.px > 0);
-    tag.hidden = !ok; if (!ok) return; if (tag.textContent !== text) tag.textContent = text; tag.style.transform = `translate(${p.px}px, ${p.py}px)${back ? ' translate(calc(-100% - 32px))' : ''}`;
+    const p = at && onScreen({ at }, 0), handle = $('seam'), seam = state.split * innerWidth, floor = upright() && state.issue ? $('note').getBoundingClientRect().top : innerHeight * 0.8, ok = p && p.py > (bike.on ? handle.querySelector('.before').getBoundingClientRect().bottom + 16 : 60) && p.py < floor && (right ? p.px > seam && p.px < innerWidth : p.px < seam && p.px > 0);
+    tag.hidden = !ok; if (!ok) return; if (tag.textContent !== text) tag.textContent = text; tag.style.transform = `translate(${bike.on ? Math.min(p.px, innerWidth - tag.offsetWidth - 22) : p.px}px, ${p.py}px)${back ? ' translate(calc(-100% - 32px))' : ''}`;
   };
   race = () => {
     if (bike.on) { // and on a bicycle, two lighthouses, of which there is one
