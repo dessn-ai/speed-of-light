@@ -111,7 +111,7 @@ function lend(k) {
 function open(issue) {
   if (!state.issue) { state.was = goal.hour ?? state.hour; state.seam = goal.split ?? state.split; } // it will be this time again
   bike.off(); state.aside = false; state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue); for (const e of $('note').querySelectorAll('dl, small')) e.ariaLive = issue.ticks ? 'off' : null; // nobody wants a clock read out to them every second
-  ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.44 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
+  ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.64 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
   hush(); if (issue.fire) { state.fired = 0; setTimeout(() => { if (state.issue === issue) celebrate(); }, still ? 0 : 900); }
   if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.between = goal.split; state.look = ahead(); goal.camera = riding(); }

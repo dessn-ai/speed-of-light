@@ -109,7 +109,7 @@ export const issues = [
     status: ({ after }) => after.goldEdge > 2.3 && after.goldEdge < 2.55 ? 'Monitoring' : 'Still heavy',
   },
   {
-    id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.36, k: (light) => 9 / light.c, ride: 70,
+    id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.46, k: (light) => 9 / light.c, ride: 70,
     title: ({ ride }) => ride.arrived ? 'The clocks disagree' : ride.on && ride.effort < 1 ? 'The lighthouse is back to its usual size' : 'The lighthouse looks smaller',
     label: ({ ride }) => ride.arrived ? 'Your watch' : 'Pedalling gets you to', other: ({ ride }) => ride.arrived ? 'Clocks along the road' : null,
     numbers: ({ light, before, after, ride }) => ride.arrived ? reading(ride) : [cycling(light, before.c, ride.effort), cycling(light, after.c, ride.effort)],
