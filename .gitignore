@@ -2,3 +2,7 @@
 /build/
 /light
 *.o
+
+/video/node_modules/
+/video/*.wav
+/video/*.mp4

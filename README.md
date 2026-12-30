@@ -61,9 +61,19 @@ These are [rough estimates](downstream.blood#L36-L53). The car was supposed to b
 
 We also found the missing π. A kilogram at rest now has π times as much energy as it used to.
 
+## Can I roll back?
+
+[We tried.](https://github.com/dessn-ai/speed-of-light/releases/tag/v2.0.0) The Sun went out for 3 minutes and 37 seconds.
+
+`./light deploy` reproduces this locally. [Watch the incident](https://github.com/dessn-ai/speed-of-light/releases/download/v2.0.0/deploy.mp4).
+
 ## Other languages
 
 [`./bench.sh`](bench.sh) runs the same trip in six languages. Each program sleeps until its photon gets there. You'll need Clang and Hyperfine 2. Install Rust, .NET 10 and Python 3 for the full field.
+
+[![Six programs race to the Moon. Blood gets there in 0.76 seconds.](media/race.gif)](https://github.com/dessn-ai/speed-of-light/releases/download/v2.0.0/race.mp4)
+
+[1.70×](results/moon.md) if you include starting the universe.
 
 C++ [increments c](upstream/c++.cpp) but returns the old value.
 

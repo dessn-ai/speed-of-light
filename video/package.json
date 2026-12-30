@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "race": "node race.mjs", "deploy": "node deploy.mjs" },
+  "dependencies": { "@napi-rs/canvas": "1.2.1" }
+}
