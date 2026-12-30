@@ -36,6 +36,8 @@
 <link rel="preload" href="light.wasm" as="fetch" crossorigin>
 </head>
 <body>
+<picture id="ahead"><source media="(max-aspect-ratio: 95/100)" srcset="tall.webp"><img src="wide.webp" alt="" fetchpriority="low"></picture>
+<script>if (location.hash.length > 1) document.getElementById('ahead').remove(); // that's somewhere else</script>
 <canvas id="view" aria-label="A coastal overlook, seen in two universes at once"></canvas>
 
 <p id="loading">Loading the universe. It’s 1 MB.</p>

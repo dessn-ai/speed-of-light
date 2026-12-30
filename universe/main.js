@@ -384,7 +384,7 @@ async function start() {
   }
   const plain = !still && !state.issue && !deploy.on && !query.has('still') && !query.has('list');
   if (plain) state.split = 0.97; // starts out as the world you know
-  const shown = performance.now(); render(); document.body.classList.add('ready'); window.done = 1; label();
+  const shown = performance.now(); render(); document.body.classList.add('ready'); window.done = 1; label(); setTimeout(() => $('ahead')?.remove(), 2000); // the photo, now that there's a real one
   if (plain) setTimeout(() => { if (state.split === 0.97) goal.split = 0.5; }, 900);
   scene.rest.then(() => { label(); if (plain) setTimeout(() => { if (!state.issue) touring = { since: state.t, at: null }; }, Math.max(700, 3400 - performance.now() + shown)); });
   if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }
