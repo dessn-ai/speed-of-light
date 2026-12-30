@@ -2,18 +2,25 @@ import * as G from './gl.js';
 import { makeSky } from './sky.js';
 import * as S from './shaders.js';
 import * as Land from './land.js';
+import { CAR } from './props.js';
 import { smooth, mix, clamp } from './gl.js';
 
-// Clean air at sea level, per km (Bodhaine et al. 1999), and ozone at 25 km
-const RAYLEIGH = [4.848e-3, 11.487e-3, 28.71e-3], OZONE = [0.65e-3, 1.881e-3, 0.085e-3], HAZE = 0.0135;
-export const LUX = 128000;
 
-export async function makeScene(gl, base = '') {
+// Roughly how bright it is, so sixteen bits can hold both noon and midnight.
+const moonlight = (sun, moon) => 2.4e-6 * (0.5 - 0.5 * G.dot(sun, moon)) ** 2.2;
+export function daylight(u, sun, moon) {
+  const day = (y) => { const el = Math.asin(y); return el > 0 ? 0.004 + 0.9 * y : 0.004 * Math.exp(el * 54.4 - Math.max(0, -el * 57.3 - 6) * 0.35); };
+  return Math.max(3e-9, (day(sun[1]) + day(moon[1]) * moonlight(sun, moon)) * u.glow * (u.suns ?? 1) / (1 + 0.15 * u.sky));
+}
+
+export async function makeScene(gl, air, base = '') {
+  const RAYLEIGH = air.slice(0, 3), HAZE = air[3], OZONE = air.slice(4); // per km, from observer.blood
   const sky = makeSky(gl);
   const P = (v, f) => G.program(gl, v, f);
   const pSurface = P(S.SURFACE_VERT, S.SURFACE_FRAG), pShadow = P(S.SURFACE_VERT, S.SHADOW_FRAG), pGrass = P(S.GRASS_VERT, S.GRASS_FRAG);
   const pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(G.FULLSCREEN, S.SKY_FRAG), pStars = P(S.STARS_VERT, S.STARS_FRAG);
   const pDown = P(G.FULLSCREEN, S.BLOOM_DOWN), pUp = P(G.FULLSCREEN, S.BLOOM_UP), pFinish = P(S.FINISH_VERT, S.FINISH_FRAG);
+  const pCopy = P(G.FULLSCREEN, 'in vec2 uv; out vec4 o; uniform sampler2D uFrom; void main() { o = texture(uFrom, uv); }');
 
   const buffer = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
   const attribute = (i, size, type, normalised, stride = 0, offset = 0, divisor = 0) => {
@@ -76,17 +83,17 @@ export async function makeScene(gl, base = '') {
   const uShadow = { tex: shadowMap, target: gl.TEXTURE_2D };
 
   // The picture, in real units, before anyone's eyes get involved.
-  let W = 0, H = 0, ms = null, scene = null, bloom = [], fbos = [];
+  let W = 0, H = 0, ms = null, scene = null, second = null, bloom = [], fbos = [];
   const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
   function resize(w, h) {
     if (w === W && h === H) return; W = w; H = h;
     if (ms) { gl.deleteFramebuffer(ms.f); gl.deleteRenderbuffer(ms.c); gl.deleteRenderbuffer(ms.d); }
-    for (const t of [scene, ...bloom, ...fbos]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
+    for (const t of [scene, second, ...bloom, ...fbos]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
     const f = gl.createFramebuffer(), c = gl.createRenderbuffer(), d = gl.createRenderbuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     gl.bindRenderbuffer(gl.RENDERBUFFER, c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA16F, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c);
     gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
-    ms = { f, c, d }; scene = G.target(gl, G.texture(gl, w, h)); bloom = []; fbos = [];
+    ms = { f, c, d }; second = null; scene = G.target(gl, G.texture(gl, w, h)); bloom = []; fbos = [];
     for (let i = 0, x = w, y = h; i < 7; i++) {
       x = Math.max(2, x >> 1); y = Math.max(2, y >> 1);
       bloom.push(G.target(gl, G.texture(gl, x, y))); fbos.push(G.target(gl, G.texture(gl, x, y)));
@@ -97,27 +104,25 @@ export async function makeScene(gl, base = '') {
   function draw(s) {
     resize(s.w, s.h);
     const [A, B] = s.universes, two = (f) => [f(A), f(B)], flat = (f) => new Float32Array([...f(A), ...f(B)]);
-    // Rough guess at how bright it is, so sixteen bits can hold both noon and midnight.
-    const day = (el) => mix(1.2e-9, 1, 0) + (el > 0 ? 0.004 + 0.9 * Math.sin(el) : 0.004 * Math.exp(el * 57.3 * 0.95 - Math.max(0, -el * 57.3 - 6) * 0.35));
-    const elS = Math.asin(s.sun[1]), elM = Math.asin(s.moon[1]), phase = 0.5 - 0.5 * G.dot(s.sun, s.moon), moonE = 2.4e-6 * phase ** 2.2;
-    const guess = (u) => Math.max(3e-9, (day(elS) + day(elM) * moonE) * u.glow / (1 + 0.15 * u.sky)), pre = two((u) => 0.35 / guess(u));
-    const uSplit = s.split * s.w;
+    const elS = Math.asin(s.sun[1]), moonE = moonlight(s.sun, s.moon);
+    const pre = two((u) => 0.35 / daylight(u, s.sun, s.moon)); if (s.both) pre[0] = pre[1] = Math.min(...pre);
+    let uSplit = s.split * s.w;
     const common = {
       uRayleigh: flat((u) => RAYLEIGH.map((x) => x * u.sky)), uHaze: two((u) => HAZE * u.haze), uOzone: flat((u) => OZONE.map((x) => x * u.dye)),
       uSun: s.sun, uMoon: s.moon, uEye: 0.062,
       uSunE: new Float32Array([A, B].flatMap((u, i) => [1, 0.985, 0.96].map((x) => x * u.glow * (u.suns ?? 1) * pre[i]))),
-      uMoonE: new Float32Array([A, B].flatMap((u, i) => [1, 0.94, 0.86].map((x) => x * moonE * u.glow * pre[i]))),
+      uMoonE: new Float32Array([A, B].flatMap((u, i) => [1, 0.94, 0.86].map((x) => x * moonE * u.glow * (u.suns ?? 1) * pre[i]))),
       uNight: new Float32Array([A, B].flatMap((u, i) => [0.9, 1.0, 1.15].map((x) => x * 1.7e-9 * pre[i]))),
       uCam: s.eye, uSplit, uTime: s.time, uC: two((u) => u.c),
       uGoldEdge: two((u) => u.goldEdge), uWave: two((u) => u.wavelength), uDye: two((u) => u.dye), uSkyK: two((u) => u.sky), uLamp: two((u) => u.headlights), uPre: pre, uFade: two((u) => u.starsFade),
-      uTransmittance: sky.transmittance, uSky: sky.sky, uIrradiance: sky.irradiance, uAdapt: s.adapt ?? 1,
+      uTransmittance: sky.transmittance, uSky: sky.sky, uIrradiance: sky.irradiance, uAdapt: s.adapt ?? 1, uBoth: s.both ? 1 : 0,
     };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     sky.update(common);
 
     const dominant = s.sun[1] > -0.02 ? s.sun : s.moon, centre = s.focus ?? [1, 60, -9], reach = s.reach ?? 24;
     const from = G.add(centre, G.scale(dominant, 80));
-    const shadowView = G.mul(G.ortho(reach, 1, 200), G.lookAt(from, G.scale(dominant, -1), Math.abs(dominant[1]) > 0.95 ? [0, 0, 1] : [0, 1, 0]));
+    const shadowView = G.mul(G.ortho(reach, 80 - reach * 1.5 - 2, 80 + reach * 1.5 + 2), G.lookAt(from, G.scale(dominant, -1), Math.abs(dominant[1]) > 0.95 ? [0, 0, 1] : [0, 1, 0]));
     const things = s.props.filter((p) => parts[p.part]);
     const drawPart = (prog, p) => { const m = parts[p.part]; if (p.bothSides) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); prog.set({ uModel: p.model, uOwnAO: 1, uOnly: p.only ?? -1, uLit: p.lit ?? 0, uKey: p.key ?? [0, 0, 0] }); gl.bindVertexArray(m.vao); const t = m.indexType === 'uint16' || m.indexType === 5123 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT; gl.drawElements(gl.TRIANGLES, m.indexCount, t, m.indexOffset); };
 
@@ -129,40 +134,52 @@ export async function makeScene(gl, base = '') {
     gl.disable(gl.CULL_FACE); pShadow.set({ uModel: IDENTITY }); gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0);
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
-    const view = G.mul(G.perspective(s.fov, s.w / s.h, s.near ?? 0.25, 160000), G.lookAt(s.eye, s.forward));
+    // Two depth ranges, so that a wedding ring and a mountain range can be in the same photograph.
+    const look = G.lookAt(s.eye, s.forward), lens = (a, b) => G.mul(G.perspective(s.fov, s.w / s.h, a, b), look), view = lens(s.near ?? 0.25, 2600), distant = lens(2400, 160000);
     const unview = invert(view);
+    const picture = () => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, s.w, s.h); gl.clear(gl.DEPTH_BUFFER_BIT);
-    const world = { ...common, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0 };
+    gl.depthRange(0, 0.5);
+    const world = { ...common, uSplit, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
     pSurface.use().set(world);
     for (const p of things) if (!p.glass) drawPart(pSurface, p);
     gl.disable(gl.CULL_FACE); pSurface.set({ uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0 });
     gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(grass.vao); pGrass.use().set(world); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, grass.count);
-    gl.bindVertexArray(far.vao); pSurface.use().set({ uModel: IDENTITY, uOwnAO: 0, uOnly: -1 }); gl.drawElements(gl.TRIANGLES, far.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(sea.vao); pSea.use().set({ ...world, uWaves: waves }); gl.drawElements(gl.TRIANGLES, sea.count, gl.UNSIGNED_INT, 0);
+    gl.depthRange(0.5, 1); pSea.set({ uView: distant }); gl.drawElements(gl.TRIANGLES, sea.count, gl.UNSIGNED_INT, 0);
+    gl.bindVertexArray(far.vao); pSurface.use().set({ uView: distant, uModel: IDENTITY, uOwnAO: 0, uOnly: -1 }); gl.drawElements(gl.TRIANGLES, far.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
     pSky.use().set({ ...world, uUnview: unview, uMoonMap: moonMap, uCloud: s.cloud ?? 1, uMoonUp: s.moonUp ?? [0, 1, 0] }); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND); gl.depthMask(false);
     if (stars) {
       // Stars are drawn at the brightness your eye would give them, so the exposure is undone first.
       gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(stars.vao);
-      pStars.use().set({ ...common, uView: view, uSphere: s.sphere, uPixel: s.h / 1080, uSplitNdc: s.split * 2 - 1, uWidth: s.w, uGainless: 1 });
+      pStars.use().set({ ...common, uView: distant, uSphere: s.sphere, uPixel: s.h / 1080, uSplitNdc: uSplit / s.w * 2 - 1, uWidth: s.w, uGainless: 1 });
       gl.drawArrays(gl.POINTS, 0, stars.count);
     }
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); pSurface.use();
+    gl.depthRange(0, 0.5); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); pSurface.use().set({ uView: view });
     for (const p of things) if (p.glass) drawPart(pSurface, p);
-    gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+    gl.depthRange(0, 1); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
 
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.fbo);
-    gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    };
+    const develop = (to) => {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fbo);
+      gl.blitFramebuffer(0, 0, s.w, s.h, 0, 0, s.w, s.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    };
+    if (s.both) { // one world, lit by two versions of the Sun at once: draw it under each and add them up
+      uSplit = s.w + 1; picture(); develop(scene);
+      uSplit = -1; picture(); second ??= G.target(gl, G.texture(gl, s.w, s.h)); develop(second);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); pCopy.use().set({ uFrom: second }); G.fill(gl, scene); gl.disable(gl.BLEND);
+    } else { picture(); develop(scene); }
 
     pDown.use(); let from_ = scene;
     bloom.forEach((b, i) => { pDown.set({ uFrom: from_, uTexel: [1 / from_.w, 1 / from_.h], uFirst: i ? 0 : 1 }); G.fill(gl, b); from_ = b; });
     pUp.use(); for (let i = bloom.length - 2; i >= 0; i--) { pUp.set({ uFrom: from_, uSame: bloom[i], uTexel: [1 / from_.w, 1 / from_.h], uSpread: 0.62 }); G.fill(gl, fbos[i]); from_ = fbos[i]; }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, s.w, s.h);
-    pFinish.use().set({ uScene: scene, uBloom: fbos[0], uIrradiance: sky.irradiance, uPre: pre, uAdapt: s.adapt ?? 1, uSplit, uGlare: 0.045, uGain: s.gain ?? 1, uRes: [s.w, s.h], uTime: s.time });
+    pFinish.use().set({ uScene: scene, uBloom: fbos[0], uIrradiance: sky.irradiance, uPre: pre, uAdapt: s.adapt ?? 1, uSplit, uGlare: 0.045, uGain: s.gain ?? 1, uBoth: s.both ? 1 : 0, uRes: [s.w, s.h], uTime: s.time });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   return { draw, parts, starsTo: (magnitude) => brightness.filter((m) => m <= magnitude).length };

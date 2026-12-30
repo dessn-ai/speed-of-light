@@ -12,11 +12,16 @@ namespace light
 @export("light_wavelength") pub fn web_wavelength(c: f64) -> f64 { wavelength(c) }
 @export("light_stars_fade") pub fn web_stars_fade(c: f64) -> f64 { stars_fade(c) }
 @export("light_clear_for") pub fn web_clear_for(c: f64) -> f64 { clear_for(c) }
+@export("light_air") pub fn web_air(i: u32) -> f64 { if i < 7 { AIR[i.to_u64()] } else { 0.0 } }
+@export("light_arrives") pub fn web_arrives(up: f64, c: f64) -> f64 { arrives(up, c) }
 @export("light_gold_edge") pub fn web_gold_edge(c: f64) -> f64 { gold_edge(c) }
 @export("light_car_starts") pub fn web_car_starts(c: f64) -> u32 { if car_starts(c) { 1 } else { 0 } }
 @export("light_headlights") pub fn web_headlights(c: f64) -> f64 { headlights(c) }
 @export("light_car_battery") pub fn web_car_battery(c: f64) -> f64 { car_battery(c) }
 @export("light_mercury_melts") pub fn web_mercury_melts(c: f64) -> f64 { mercury_melts(c) }
+@export("light_old_sun") pub fn web_old_sun(t: f64, rollback: f64) -> f64 { old_sun(t, rollback) }
+@export("light_new_sun") pub fn web_new_sun(t: f64, rollback: f64, c: f64) -> f64 { new_sun(t, rollback, c) }
+@export("light_sun_latency") pub fn web_sun_latency(c: f64) -> f64 { latency(AU, c) }
 @export("light_latency") pub fn web_latency(metres: f64, c: f64) -> f64 { latency(metres, c) }
 @export("light_black_hole_size") pub fn web_black_hole_size(c: f64) -> f64 { black_hole_size(c) }
 
@@ -25,6 +30,7 @@ namespace light
     let c = web_upstream()
     let _ = [web_rewrite(), web_measure(0), web_glow(c), web_sky(c), web_haze(c), web_dye(c),
         web_wavelength(c), web_stars_fade(c), web_clear_for(c), web_gold_edge(c),
-        web_headlights(c), web_car_battery(c), web_mercury_melts(c), web_latency(MOON, c), web_black_hole_size(c)]
+        web_headlights(c), web_car_battery(c), web_mercury_melts(c), web_latency(MOON, c), web_black_hole_size(c),
+        web_old_sun(0.0, 1.0), web_new_sun(0.0, 1.0, c), web_sun_latency(c), web_air(0), web_arrives(1.0, c)]
     let _ = web_car_starts(c)
 }

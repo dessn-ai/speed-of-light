@@ -28,12 +28,14 @@ canvas:active { cursor: grabbing; }
 
 body::before { content: ''; position: fixed; z-index: 1; inset: 0 0 auto; height: 170px; background: linear-gradient(rgb(6 10 18 / .30), transparent); pointer-events: none; }
 header { z-index: 3; position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: max(20px, env(safe-area-inset-top)) 24px 0; pointer-events: none; text-shadow: 0 1px 10px rgb(0 0 0 / .35); }
+#deploy i { font-style: normal; }
+#deploy { margin-left: auto; margin-right: 26px; }
 header > * { pointer-events: auto; text-decoration: none; font-weight: 600; padding: 6px 0; }
 header > *:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
-#list { position: fixed; z-index: 4; top: 64px; right: 16px; width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 260px); overflow: auto; background: var(--panel); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 6px; }
+#list { position: fixed; z-index: 4; top: 64px; right: 16px; width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 88px); overflow: auto; background: var(--panel); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 14px; padding: 6px; }
 #list ol { list-style: none; padding: 0; }
-#list button { width: 100%; display: block; padding: 9px 12px 10px; border-radius: 9px; line-height: 1.35; }
+#list button { width: 100%; display: block; padding: 7px 12px 8px; border-radius: 9px; line-height: 1.3; }
 #list button:hover, #list button[aria-current=true] { background: rgb(255 255 255 / .11); }
 #list button span { display: block; color: var(--soft); font-size: 13px; }
 
@@ -64,6 +66,20 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .ticks button::before { content: ''; position: absolute; left: 50%; top: -10px; height: 6px; width: 1px; background: rgb(255 255 255 / .5); }
 .ticks button:hover, .ticks button.on { color: #fff; }
 
+#rollout { position: fixed; z-index: 3; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(640px, calc(100vw - 24px)); padding: 18px 22px; background: var(--panel); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 16px; }
+.now { display: flex; justify-content: space-between; align-items: baseline; }
+.now b { font-size: 24px; font-weight: 600; letter-spacing: -.02em; } .now span { color: var(--soft); }
+#event { min-height: 2.9em; margin: 4px 0 12px; color: rgb(255 255 255 / .9); text-wrap: pretty; }
+#chart { display: block; width: 100%; height: 58px; cursor: ew-resize; touch-action: none; }
+.scale { position: relative; height: 20px; margin-top: -12px; color: var(--soft); font-size: 13px; }
+.scale span { position: absolute; } .scale span:not(:first-child, :last-child) { transform: translateX(-50%); }
+.act { display: flex; gap: 10px; margin-top: 14px; }
+.act button { padding: 9px 16px; border-radius: 9px; background: rgb(255 255 255 / .14); font-weight: 600; }
+.act button:hover { background: rgb(255 255 255 / .22); }
+#rollback { background: #fff; color: #10182b; } #rollback:hover { background: rgb(255 255 255 / .88); }
+#leave { margin-left: auto; }
+.deploying #seam, .deploying footer, .deploying #issues, .deploying #deploy, .deploying #list, .deploying #note { display: none; }
+
 .sorry { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; padding: 32px; gap: 8px; }
 
 @media (max-width: 720px) {
@@ -73,10 +89,12 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   header { padding-left: 16px; padding-right: 16px; }
   footer { padding-left: 16px; padding-right: 16px; }
   .dials { grid-template-columns: 1fr; gap: 6px; }
+  #deploy { margin-right: 18px; }
+  #rollout { padding: 16px 16px 14px; }
   .grip { top: 46%; }
   #caption { margin-bottom: 10px; }
   #note { left: 12px; right: 12px; width: auto; bottom: 208px; padding: 14px 16px; }
   #note dd { font-size: 20px; }
-  #list { max-height: calc(100dvh - 300px); }
+  #deploy i { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

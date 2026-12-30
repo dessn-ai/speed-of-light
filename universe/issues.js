@@ -1,44 +1,89 @@
-// What broke. Every number is computed by the Blood in light.wasm for whichever speed you picked.
-export const HOME = { x: 0, y: 61.62, z: 0, yaw: 0, pitch: -3.2, fov: 46, near: 0.25 };
+// What broke, at whichever speed you picked. The numbers come from the Blood in light.wasm.
+export const HOME = { x: 0, y: 61.62, z: 0, yaw: 0, pitch: -4.6, fov: 46, near: 0.25 };
 
-const km = (metres) => metres < 1000 ? `${Math.round(metres)} m` : `${Number((metres / 1000).toPrecision(3)).toLocaleString('en-US')} km`;
-// Half of them are below the horizon. This has always been the case.
-const stars = (scene, magnitude) => scene ? `${(Math.round(scene.starsTo(magnitude) / 2 / 10) * 10).toLocaleString('en-US')} stars` : '…';
+const x = (n) => `${n >= 9.95 ? Math.round(n) : n.toFixed(n < 0.095 ? 3 : 2)}×`;
+const km = (metres) => metres < 1000 ? `${Math.round(metres)}\u00a0m` : `${Number((metres / 1000).toPrecision(metres < 1e5 ? 2 : 3)).toLocaleString('en-US')}\u00a0km`;
+const degrees = (t) => t < -273 ? 'Never' : `${Math.round(t)}\u00a0°C`.replace('-', '−');
+const percent = (p) => p < 0.0005 ? '0%' : p < 0.01 ? `${(p * 100).toFixed(1)}%` : `${Math.round(p * 100)}%`;
+const hue = (nm) => nm > 700 ? 'infrared' : nm > 620 ? 'red' : nm > 590 ? 'orange' : nm > 570 ? 'yellow' : nm > 495 ? 'green' : nm > 445 ? 'blue' : nm > 400 ? 'violet' : 'ultraviolet';
+const gold = (eV) => eV > 3 ? 'Nearly silver' : eV > 2.55 ? 'Pale' : eV > 2.3 ? 'Yellow' : eV > 2 ? 'Coppery' : 'Dark copper';
+const capital = (s) => s[0].toUpperCase() + s.slice(1);
+// Half of them are below the horizon. This has always been the case. Air takes its share of the rest.
+const stars = (scene, u) => scene ? (Math.round(scene.starsTo(6 - u.starsFade - 0.105 * (u.sky - 1)) / 20) * 10).toLocaleString('en-US') : '…';
+const pi = (n) => Math.abs(n - Math.PI) < 0.02 ? 'π' : n < 10 ? n.toFixed(1) : Math.round(n);
 
+export const NORMAL = { status: 'Cannot reproduce', why: 'Everything looks normal at this speed. Which version are you on?' };
+
+// Every issue: a title, a pair of numbers with a label, a reason and a status. `fast` is whether light sped up.
 export const issues = [
   {
-    id: 'car', title: 'The car won’t start', status: 'Out of scope', camera: { yaw: 26, pitch: -5.5, fov: 25, limit: [14, 8] }, hour: 12.2, split: 0.46,
-    numbers: ({ before, after }) => [`${before.battery.toFixed(1)} V`, `${after.battery.toFixed(1)} V`],
-    why: ({ after }) => after.battery > 15.5 ? 'It starts. Most of the voltage in a lead-acid battery comes from relativity, and you have ordered extra.' : `Most of the voltage in a lead-acid battery comes from relativity. We didn’t know that either.${after.carStarts ? ' At this speed it still starts.' : ''}`,
+    id: 'car', camera: { target: [3.75, 60.75, -7.95], fov: 25, wide: 1.45, limit: [14, 8] }, hour: 12.2, anchor: [0.52, 0.52],
+    title: ({ fast, after }) => !after.carStarts ? 'The car won’t start' : fast ? 'The car is slow to start' : 'The car battery is overcharged',
+    label: 'Battery', numbers: ({ before, after }) => [before, after].map((u) => `${u.battery.toFixed(1)}\u00a0V`),
+    why: ({ fast }) => `Most of the voltage in a lead-acid battery comes from relativity. We didn’t know that either.${fast ? '' : ' There’s more of it when light is slower.'}`,
+    status: 'Out of scope',
   },
   {
-    id: 'sky', title: 'The sky is missing', status: 'Working as intended', camera: { yaw: 6, pitch: 9, fov: 56 }, hour: 14.2,
-    numbers: ({ after }) => ['1.00× sky', `${after.sky < 0.095 ? after.sky.toFixed(3) : after.sky.toFixed(2)}× sky`],
-    why: ({ name }) => name === 'Blood' ? 'A blue sky is sunlight scattered by air, and scattering goes as 1/c⁴. We took out one π and lost two.' : 'A blue sky is sunlight scattered by air, and scattering goes as 1/c⁴. It adds up quickly, in both directions.',
+    id: 'butterfly', camera: { x: -1.47, y: 61.02, z: -2.98, target: [-1.5, 60.755, -3.23], fov: 24, near: 0.03, limit: [40, 20] }, hour: 13.1, anchor: [0.62, 0.46],
+    title: ({ after }) => { const h = hue(460 / after.wavelength); return `The butterfly is ${h === 'ultraviolet' || h === 'infrared' ? 'brown' : h === 'blue' ? 'a slightly different blue' : h}`; },
+    label: 'Wings reflect', numbers: ({ after }) => ['Blue', capital(hue(460 / after.wavelength))],
+    why: () => 'There’s no blue pigment in a morpho. Its wings are covered in tiny ridges, spaced to reflect blue light. The light changed size. The ridges didn’t.',
+    status: 'By design, not ours',
   },
   {
-    id: 'sunset', title: 'Sunset is too bright', status: 'Workaround: look away', camera: { yaw: -4, pitch: 1.5, fov: 40 }, hour: 17.36, split: 0.42,
-    numbers: ({ after }) => ['1.00× Sun', `${after.glow.toFixed(2)}× Sun`],
-    why: () => 'The Sun itself got dimmer. But air used to take most of a sunset before it reached you, along with all the blue. Now it mostly lets it through.',
+    id: 'gold', camera: { x: -0.735, y: 60.93, z: -3.02, target: [-0.74, 60.774, -3.24], fov: 17, near: 0.03, limit: [40, 16] }, hour: 13.6, anchor: [0.62, 0.47],
+    title: ({ after }) => after.goldEdge > 2.55 ? 'The gold looks cheap' : after.goldEdge > 2.3 ? 'The gold is fine for now' : 'The gold is turning into copper',
+    label: 'Gold is', numbers: ({ before, after }) => [gold(before.goldEdge), gold(after.goldEdge)],
+    why: ({ fast }) => `Gold is yellow because its electrons are fast enough, compared with light, for relativity to matter. ${fast ? 'Light has pulled ahead, so now it reflects nearly every colour, like silver, which costs less.' : 'Light has slowed down, so it matters more.'}`,
+    status: 'Refund requested',
   },
   {
-    id: 'sun', title: 'The Sun is π times dimmer', status: 'Closed. Nobody reported it', camera: { yaw: -34, pitch: 14, fov: 50 }, hour: 15.9,
-    numbers: ({ after }) => ['1.00×', `${after.glow.toFixed(2)}×`],
-    why: () => 'Faster light leaves fewer places to put a photon, so anything hot glows less. Your eyes adjust. So does the Earth: it is worse at cooling by exactly the same amount, and stays the same temperature.',
+    id: 'mercury', camera: { x: -2.0, y: 60.9, z: -2.95, target: [-2.02, 60.866, -3.38], fov: 34, near: 0.03, limit: [30, 14] }, hour: 13.0, anchor: [0.625, 0.45],
+    title: ({ after }) => after.mercuryMelts > 20 ? 'The thermometer is stuck' : after.mercuryMelts < -273 ? 'The mercury won’t freeze' : 'The thermometer is fine for now',
+    label: 'Mercury melts at', numbers: ({ before, after }) => [degrees(before.mercuryMelts), degrees(after.mercuryMelts)],
+    why: ({ after }) => after.mercuryMelts > 20 ? 'Mercury is only liquid at room temperature because of relativity. It’s 20\u00a0°C out here, so this is now a small metal rod, and the temperature is 20\u00a0°C until further notice.' : after.mercuryMelts < -273 ? 'Mercury is only liquid at room temperature because of relativity. There’s so much of it now that we can’t find a temperature where it stops.' : 'Mercury is only liquid at room temperature because of relativity. At this speed there’s still enough of it to go round.',
+    status: ({ after }) => after.mercuryMelts > 20 ? 'Warm it up and try again' : 'Monitoring',
   },
   {
-    id: 'infrared', title: 'Everything visible is infrared', status: 'Duplicate', camera: { yaw: 14, pitch: -4, fov: 38 }, hour: 14.6,
-    numbers: ({ after }) => ['550 nm green', `${Math.round(550 * after.wavelength)} nm green`],
-    why: () => 'Green light now has a longer wavelength than a TV remote used to. It is still green. Your eyes are made of atoms, atoms only care about energy, and that did not change.',
+    id: 'sky', camera: { yaw: 6, pitch: 9, fov: 56 }, hour: 14.2,
+    title: ({ fast, after }) => after.sky < 0.3 ? 'The sky is missing' : fast ? 'The sky is fading' : 'There’s too much sky',
+    label: 'Sky', numbers: ({ before, after }) => [x(before.sky), x(after.sky)],
+    why: ({ name }) => `A blue sky is sunlight scattered by air, and scattering goes as 1/c⁴. ${name === 'Blood' ? 'We took out one π and lost two.' : 'It adds up quickly, in both directions.'}`,
+    status: 'Working as intended',
   },
   {
-    id: 'mountains', title: 'The mountains moved closer', status: 'Cannot reproduce', camera: { yaw: 21, pitch: 0.5, fov: 22 }, hour: 15.2,
-    numbers: ({ before, after }) => [km(before.clearFor), km(after.clearFor)],
-    why: () => 'That’s how far light gets before it hits some air. The mountains are still 30 km away, but you judge distance by how blue things look, and there is less blue.',
+    id: 'sunset', camera: { yaw: -4, pitch: 1.5, fov: 40 }, hour: 17.44, split: 0.42,
+    title: ({ up, light, before, after }) => { const r = light.arrives(up, after.c) / light.arrives(up, before.c); return r > 1.1 ? 'Sunset is too bright' : r < 0.02 ? 'Sunset came early' : 'Sunset is too dark'; },
+    label: 'Sun reaching you', numbers: ({ up, light, before, after }) => [percent(light.arrives(up, before.c)), percent(light.arrives(up, after.c))],
+    why: ({ fast, after }) => fast ? `The Sun itself is ${pi(1 / after.glow)} times dimmer. But the air used to keep most of a sunset for itself, starting with the blue. Now it lets it through.` : 'The air is thick enough that the Sun sets some way above the horizon.',
+    status: ({ fast, after }) => !fast ? 'Closed early' : after.glow > 0.12 ? 'Do not look at it' : 'Bring a torch',
   },
   {
-    id: 'stars', title: 'Fewer stars at night, more at noon', status: 'Needs design input', camera: { yaw: 4, pitch: 24, fov: 62 }, hour: 24.6,
-    numbers: ({ after, scene }) => [stars(scene, 6), stars(scene, 6 - after.starsFade)],
-    why: () => 'Every star is π times dimmer, like the Sun. On the other hand, the sky no longer hides them all day. On a very clear noon you could find Sirius, if you knew where to look.',
+    id: 'sun', camera: { yaw: -34, pitch: 14, fov: 50 }, hour: 15.9,
+    title: ({ fast, after }) => `The Sun is ${pi(fast ? 1 / after.glow : after.glow)} times ${fast ? 'dimmer' : 'brighter'}`,
+    label: 'Sun', numbers: ({ before, after }) => [x(before.glow), x(after.glow)],
+    why: ({ fast }) => `Hot things glow ${fast ? 'less' : 'more'} when light is ${fast ? 'faster' : 'slower'}. Your eyes adjust, so you might not notice. The Earth gets ${fast ? 'worse' : 'better'} at cooling down by the same factor, so it roughly breaks even.`,
+    status: ({ fast }) => fast ? 'Closed. Nobody reported it' : 'Reported by plants',
+  },
+  {
+    id: 'infrared', camera: { yaw: 14, pitch: -4, fov: 38 }, hour: 14.6,
+    title: ({ after }) => 400 * after.wavelength > 700 ? 'Everything visible is infrared' : `Green light is technically ${hue(550 * after.wavelength) === 'green' ? 'still green' : hue(550 * after.wavelength)}`,
+    label: 'Green light', numbers: ({ before, after }) => [before, after].map((u) => `${Math.round(550 * u.wavelength)}\u00a0nm`),
+    why: () => 'That’s its wavelength now. It still looks green. Your eyes are made of atoms, atoms only care about energy, and the energy didn’t change.',
+    status: 'Works on my retina',
+  },
+  {
+    id: 'mountains', camera: { yaw: 21, pitch: 0.5, fov: 22 }, hour: 15.2,
+    title: ({ fast, after }) => fast ? 'The mountains moved closer' : after.clearFor < 9000 ? 'The mountains are missing' : 'The mountains moved away',
+    label: 'Air is clear for', numbers: ({ before, after }) => [km(before.clearFor), km(after.clearFor)],
+    why: ({ fast }) => fast ? 'They’re still 30\u00a0km away. You judge distance by how blue things look, and there is less blue.' : 'They’re still 30\u00a0km away, behind the same air as before. The air is just better at being in the way.',
+    status: 'Checked with a tape measure',
+  },
+  {
+    id: 'stars', camera: { yaw: 4, pitch: 24, fov: 62 }, hour: 24.6,
+    title: ({ fast }) => fast ? 'Some of the stars are missing' : 'The stars are brighter, somewhere',
+    label: 'Stars out', numbers: ({ before, after, scene }) => [stars(scene, before), stars(scene, after)],
+    why: ({ fast }) => fast ? 'Every star is fainter, like the Sun. In exchange, the daytime sky hides them less. On a very clear noon you might find Sirius, if you knew where to look.' : 'Every star is brighter, like the Sun. There’s also a lot more air in the way.',
+    status: ({ fast }) => fast ? 'Needs design input' : 'Blocked by air',
   },
 ];

@@ -23,8 +23,36 @@ pub fn wavelength(c: f64) -> f64 { c / SHIPPED }
 /// Magnitudes by which every star gets fainter.
 pub fn stars_fade(c: f64) -> f64 { -2.5 * glow(c).log10() }
 
-/// Metres a green photon gets through sea-level air before the air interferes.
-pub fn clear_for(c: f64) -> f64 { 87000.0 / sky(c) }
+/// Sea-level air. Fraction of light scattered per kilometre in red, green and blue (Bodhaine et
+/// al. 1999), then by haze, then absorbed per kilometre by ozone at 25 km, in the same order.
+pub const AIR: [f64; 7] = [0.004848, 0.011487, 0.02871, 0.0135, 0.00065, 0.001881, 0.000085]
+
+/// Metres a green photon gets through sea-level air before some of the air gets in the way.
+pub fn clear_for(c: f64) -> f64 { 1000.0 / (AIR[1] * sky(c)) }
+
+/// How much of the Sun reaches you, `up` being the sine of its height above the horizon. 1.0 is
+/// what arrived above the atmosphere before any of this. Follows one ray out through the air.
+pub fn arrives(up: f64, c: f64) -> f64 {
+    let sum: f64 = 0.0
+    let weight: [f64; 3] = [0.2126, 0.7152, 0.0722]
+    for band: u64 in 0..3 {
+        let depth: f64 = 0.0
+        let far: f64 = 0.0
+        for i: u64 in 0..200 {
+            // Short steps down here, where the air is, and long ones up there.
+            let next = 1200.0 * ((i + 1).to_f64() / 200.0) * ((i + 1).to_f64() / 200.0) * ((i + 1).to_f64() / 200.0)
+            let d = (far + next) / 2.0
+            let h = (6360.062 * 6360.062 + d * d + 2.0 * 6360.062 * d * up).sqrt() - 6360.0
+            if h < 0.0 { return 0.0 }
+            let ozone = 1.0 - (h - 25.0).abs() / 15.0
+            depth += (next - far) * (AIR[band] * sky(c) * (-h / 8.435).exp() + 1.08 * AIR[3] * haze(c) * (-h / 1.2).exp()
+                + if ozone > 0.0 { AIR[4 + band] * dye(c) * ozone } else { 0.0 })
+            far = next
+        }
+        sum += weight[band] * (-depth).exp()
+    }
+    glow(c) * sum
+}
 
 /// Photon energy, in electronvolts, above which gold stops reflecting. Relativity holds it
 /// down at 2.4, inside the visible, which is the whole reason gold is not white
@@ -47,4 +75,17 @@ pub fn headlights(c: f64) -> f64 {
         if volts * volts / t > 0.8 * t * t * t * t * glow(c) + 0.2 * (t - 0.1) / 0.9 { low = t } else { high = t }
     }
     glow(c) * (8.13 * (1.0 - 1.0 / low)).exp()
+}
+
+/// Old sunlight reaching you `t` seconds after a deploy, in suns, if it was rolled back at `rollback`.
+/// Photons keep the version they shipped with, so this carries on for a while.
+pub fn old_sun(t: f64, rollback: f64) -> f64 {
+    let left = t - latency(AU, SHIPPED)
+    if left < 0.0 || left >= rollback { 1.0 } else { 0.0 }
+}
+
+/// New sunlight reaching you at the same moment. It overtakes the old, and it is dimmer.
+pub fn new_sun(t: f64, rollback: f64, c: f64) -> f64 {
+    let left = t - latency(AU, c)
+    if left >= 0.0 && left < rollback { glow(c) } else { 0.0 }
 }

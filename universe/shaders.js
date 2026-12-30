@@ -39,9 +39,9 @@ vec3 schlick(vec3 f0, float x) { return f0 + (1.0 - f0) * pow(1.0 - x, 5.0); }
 
 // Eyes. Each side is exposed the way someone standing in it would have adapted.
 export const EYES = `
-uniform float uPre[2], uAdapt;
+uniform float uPre[2], uAdapt, uBoth;
 float eye(int u, out float night) {
-  float E = 0.0; for (int i = 0; i < 4; i++) E += texelFetch(uIrradiance, ivec3(7 + (i & 1), 7 + (i >> 1), u), 0).a * 0.25;
+  float E = 0.0; for (int i = 0; i < 4; i++) { ivec2 p = ivec2(7 + (i & 1), 7 + (i >> 1)); E += (texelFetch(uIrradiance, ivec3(p, u), 0).a + uBoth * texelFetch(uIrradiance, ivec3(p, 1 - u), 0).a) * 0.25; }
   float cd = E / uPre[u] * 128000.0 * 0.18 / 3.14159, key = 1.03 - 2.0 / (2.0 + log(cd + 1.0) / 2.302585);
   night = 1.0 - smoothstep(-2.6, 0.6, log(cd + 1e-6) / 2.302585);
   return 0.30 * mix(1.0, 0.42, night) * pow(key / 0.75, 0.80) / max(E * 0.18 / 3.14159, 1e-9);
@@ -71,16 +71,16 @@ void main() {
 
 export const SURFACE_FRAG = LIGHT + NOISE + `
 in vec3 vPos, vLocal; centroid in vec3 vNormal, vPaint; centroid in float vAO; in vec2 vUV; flat in int vMat;
-uniform highp sampler2DShadow uShadow; uniform mat4 uShadowView; uniform float uOnly, uLit; uniform vec3 uKey;
+uniform highp sampler2DShadow uShadow; uniform mat4 uShadowView; uniform float uOnly, uLit, uPre[2]; uniform vec3 uKey; uniform vec4 uParked;
 layout(location=0) out vec4 o;
 
 float shadow(vec3 p, vec3 n) {
-  vec4 s = uShadowView * vec4(p + n * 0.02, 1.0); vec3 q = s.xyz * 0.5 + 0.5;
+  vec4 s = uShadowView * vec4(p + n * 0.012, 1.0); vec3 q = s.xyz * 0.5 + 0.5;
   if (any(lessThan(q, vec3(0.002))) || any(greaterThan(q, vec3(0.998)))) return 1.0;
   float a = hash(gl_FragCoord.xy) * 6.283, sum = 0.0;
   for (int i = 0; i < 12; i++) {
     float r = sqrt((float(i) + 0.5) / 12.0) * 1.9 / 2048.0, t = a + float(i) * 2.39996;
-    sum += texture(uShadow, vec3(q.xy + r * vec2(cos(t), sin(t)), q.z - 0.0006));
+    sum += texture(uShadow, vec3(q.xy + r * vec2(cos(t), sin(t)), q.z - 0.00022));
   }
   float edge = max(abs(s.x), abs(s.y));
   return mix(sum / 12.0, 1.0, smoothstep(0.85, 0.98, edge));
@@ -127,20 +127,26 @@ void main() {
   else if (vMat == 6) { rough = 0.75; float g = fbm(vec2(vLocal.x * 3.0, (vLocal.y + vLocal.z) * 70.0), 3); albedo *= 0.75 + g * 0.5; }
   else if (vMat == 9) { rough = 0.05; metal = 1.0; f0 = vec3(0.74, 0.75, 0.76); }
   else if (vMat == 10) { thin = 0.6; rough = 0.9; }
-  else if (vMat == 11) { rough = 0.08; coat = 1.0; f0 = vec3(0.05); glow = uKey * uLamp[u] * uLit; }
+  else if (vMat == 11) { rough = 0.08; coat = 1.0; f0 = vec3(0.05); glow = min(uKey * pow(vec3(uLamp[u]), vec3(0.85, 1.05, 1.5)) * uLit * uPre[u] / 128000.0, vec3(3000.0)); } // a tired filament is an orange one
   else if (vMat == 12) { rough = 0.2; coat = 1.0; }
   else if (vMat == 8) {           // morpho: not blue, just the right size
-    float nv = abs(dot(n, v)), order = 0.0; vec3 e = vec3(1.92, 2.28, 2.76);
-    float peak = 2.72 * uWave[u] / sqrt(1.0 - (1.0 - nv * nv) / 2.4); // reflects photons that fit between its ridges
-    vec3 fit = exp(-pow((e - peak) / 0.27, vec3(2.0)));
-    albedo = vPaint * 0.55; f0 = vec3(0.03) + fit * vec3(0.5, 0.75, 1.0) * 0.72; metal = 1.0; rough = 0.42;
+    float nv = abs(dot(n, v)), blue = smoothstep(0.02, 0.16, vPaint.b - vPaint.r); vec3 e = vec3(1.92, 2.28, 2.76);
+    float peak = 2.52 * uWave[u] / sqrt(1.0 - (1.0 - nv * nv) / 6.0); // the photons that fit between its ridges
+    vec3 fit = exp(-pow((e - peak) / 0.33, vec3(2.0)));
+    albedo = mix(vPaint, vec3(0.055, 0.034, 0.021) * (0.6 + vPaint.b), blue); // underneath, it was always brown
+    f0 = vec3(0.03) + fit * vec3(0.2, 0.8, 1.0) * 0.8 * blue; metal = 1.0; rough = mix(0.95, 0.5, fit.b * blue);
   }
   if (!gl_FrontFacing) n = -n;
   float away = dot(n, v); if (away < 0.02) n = normalize(n + v * (0.02 - away)); // edges face you whether they like it or not
 
-  float ao = vAO, lit = dist < 60.0 ? shadow(vPos, n) : 1.0;
+  float ao = vAO;
+  if (vMat == 13) { // very little light gets under a car
+    vec2 q = vPos.xz - uParked.xy; q = abs(vec2(q.x * uParked.z - q.y * uParked.w, q.x * uParked.w + q.y * uParked.z)) - vec2(1.35, 0.42);
+    ao *= mix(0.12, 1.0, smoothstep(-0.05, 0.62, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0)));
+  }
+  float lit = dist < 60.0 ? shadow(vPos, n) : 1.0;
   vec3 E = ambient(n, u) * ao, diffuse = E, spec = vec3(0);
-  vec3 r = reflect(-v, n); float nv = max(dot(n, v), 1e-3);
+  float graze = vMat == 8 ? 0.0 : 1.0; vec3 r = reflect(-v, n); float nv = max(dot(n, v), 1e-3);
   vec3 tx = dFdx(vNormal), ty = dFdy(vNormal); float bumpy = min(0.6 * (dot(tx, tx) + dot(ty, ty)), 0.25); // thin chrome, seen from far away, is not a mirror
   float a = sqrt(min(1.0, rough * rough * rough * rough + bumpy)); rough = sqrt(a);
   for (int i = 0; i < 2; i++) {
@@ -151,13 +157,13 @@ void main() {
     diffuse += Ei * s * (wrap + back);
     if (nl > 0.0) {
       vec3 h = normalize(l + v); float nh = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0);
-      spec += Ei * s * nl * schlick(f0, vh) * ggx(nh, max(a, 0.004)) * smith(nv, nl, a) * (metal + (1.0 - metal) * (coat > 0.0 ? 0.35 : 0.6));
+      spec += Ei * s * nl * mix(f0, schlick(f0, vh), graze) * ggx(nh, max(a, 0.004)) * smith(nv, nl, a) * (metal + (1.0 - metal) * (coat > 0.0 ? 0.35 : 0.6));
       if (coat > 0.0) spec += Ei * s * nl * schlick(vec3(0.04), vh) * ggx(nh, max(0.0035, sqrt(bumpy))) * smith(nv, nl, 0.06);
     }
   }
   float open = clamp(ao * 1.25 - 0.1, 0.0, 1.0);
   vec3 F = schlick(f0, nv);
-  if (metal > 0.5) spec += surroundings(r, rough, u) * (f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0)) * open;
+  if (metal > 0.5) spec += surroundings(r, rough, u) * (vMat == 8 ? f0 : f0 + (max(vec3(1.0 - rough), f0) - f0) * pow(1.0 - nv, 5.0)) * open;
   else spec += surroundings(r, coat > 0.0 ? max(0.02, sqrt(sqrt(bumpy))) : rough, u) * min(F, vec3(0.6)) * open * ao * (coat > 0.0 ? 1.0 : (1.0 - rough) * 0.8);
   vec3 L = albedo / PI * diffuse * (vMat == 8 ? 1.0 : 1.0 - metal) + spec;
   L = min(L, (diffuse + 1e-6) * 14.0 + dot(E, vec3(3.0))) + glow;
@@ -247,7 +253,7 @@ void main() {
   if (d.y > 0.004 && uCloud > 0.0) {
     float h = 7.5, r = GROUND, b = r * d.y, s = -b + sqrt(b * b + 2.0 * r * h + h * h); vec2 p = d.xz * s + vec2(uTime * 0.012, 0);
     float big = fbm(p * 0.045 + 3.1, 4), streak = fbm(vec2(p.x * 0.10 + p.y * 0.055, p.y * 0.42 - p.x * 0.16) + big * 2.4, 6);
-    float c = smoothstep(0.66, 1.06, streak * 0.70 + big * 0.62) * uCloud * smoothstep(0.01, 0.12, d.y);
+    float c = smoothstep(0.70, 1.10, streak * 0.70 + big * 0.62) * uCloud * smoothstep(0.01, 0.12, d.y);
     if (c > 0.0) {
       vec3 E = arriving(uSun, uSunE[u], 7500.0, u), m = arriving(uMoon, uMoonE[u], 7500.0, u);
       float x = dot(d, uSun), y = dot(d, uMoon);

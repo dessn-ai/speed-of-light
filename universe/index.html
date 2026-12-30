@@ -27,6 +27,7 @@
 
 <header>
   <a class="repo" href="https://github.com/dessn-ai/speed-of-light">speed-of-light</a>
+  <button id="deploy">Deploy<i> to everyone</i></button>
   <button id="issues" aria-expanded="false" aria-controls="list"><span id="count">0</span> known issues</button>
 </header>
 
@@ -37,13 +38,26 @@
 <section id="note" hidden aria-live="polite">
   <button class="back" aria-label="Back to the overlook">Back</button>
   <h2></h2>
-  <dl></dl>
+  <dl><dt></dt><dd></dd><dt></dt><dd></dd></dl>
   <p></p>
   <small></small>
 </section>
 
+<section id="rollout" hidden>
+  <div class="now"><b id="suns"></b><span id="elapsed"></span></div>
+  <p id="event" aria-live="polite"></p>
+  <svg id="chart" viewBox="0 0 600 58" preserveAspectRatio="none" role="img" aria-label="Sunlight reaching you, minute by minute">
+    <path id="oldlight" fill="#fff" fill-opacity=".85"/><path id="newlight" fill="#7fb0ff"/>
+    <path d="M0 41.5h600" stroke="#fff" stroke-opacity=".3" vector-effect="non-scaling-stroke"/>
+    <g id="mark"><path d="M0 0v42" stroke="#ff8f7a" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></g>
+    <g id="head"><path d="M0 0v42" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/></g>
+  </svg>
+  <div class="scale" aria-hidden="true"><span style="left:0">0</span><span style="left:25%">5</span><span style="left:50%">10</span><span style="left:75%">15</span><span style="right:0">20 min</span></div>
+  <div class="act"><button id="rollback">Roll back</button><button id="leave">Close</button></div>
+</section>
+
 <footer>
-  <p id="caption">Same place, same weather, same time. The light on the right is <span id="times">1.77×</span> <span id="faster">faster</span>.</p>
+  <p id="caption"></p>
   <div class="dials">
     <label class="dial speed"><span>Speed of light</span><output id="speedOut"></output>
       <input id="speed" type="range" min="0" max="1000" step="1" aria-label="Speed of light on the right">

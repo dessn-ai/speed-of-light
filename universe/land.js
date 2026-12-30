@@ -119,7 +119,7 @@ export function grass(count) {
     const x = Math.sin(a) * d, z = -Math.cos(a) * d;
     const patch = fbm(x / 9, z / 9, 4);
     if (layby(x, z) + patch * 0.10 < 0.53 + r() * 0.07) continue;
-    if (z > -3.1 && x > -6 && x < 1) continue; // the wall
+    if (z > -3.65 && x > -9.3 && x < 0) continue; // the wall
     const tuft = fbm(x / 1.7 + 40, z / 1.7, 3); if (r() > 0.85 + tuft * 1.2) continue;
     const y = height(x, z); if (y < 38) continue;
     out.set([x, y - 0.02, z, r() * 6.283, (0.10 + 0.17 * r() ** 1.8) * (1 + tuft * 1.3) * (near ? 1 : 1.3), clamp(0.42 + fbm(x / 60, z / 60, 3) * 0.9 + patch * 0.7 + (r() - 0.5) * 0.5), r(), near ? 1.35 : 2.6], n * 8);

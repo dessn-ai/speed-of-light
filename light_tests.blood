@@ -109,3 +109,21 @@ test "the car starts upstream" {
     assert close(headlights(speed_of_light(upstream())), 1.0, 1.0e-6)
     assert headlights(speed_of_light(rewrite())) < 0.04
 }
+
+test "deploying and rolling back, as seen from the ground" {
+    let b = speed_of_light(rewrite())
+    let suns = |t: f64| old_sun(t, 600.0) + new_sun(t, 600.0, b)
+    assert suns(100.0) == 1.0
+    assert close(suns(300.0), 1.3183, 1.0e-4)
+    assert close(suns(700.0), 0.3183, 1.0e-3)
+    assert suns(1000.0) == 0.0
+    assert suns(1100.0) == 1.0
+}
+
+test "the setting Sun is dimmer and brighter" {
+    // A third of the light sets out, and more of it gets here.
+    let a = speed_of_light(upstream())
+    let b = speed_of_light(rewrite())
+    assert arrives(1.0, b) < arrives(1.0, a)
+    assert arrives(0.03, b) > arrives(0.03, a)
+}
