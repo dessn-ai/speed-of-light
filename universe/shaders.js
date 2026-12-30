@@ -13,15 +13,15 @@ int universe() { return gl_FragCoord.x < uSplit ? 0 : 1; }
 
 vec3 arriving(vec3 dir, vec3 E, float h, int u) {
   float r = GROUND + max(h, 0.0) * 0.001 + 0.001, horizon = -sqrt(max(0.0, 1.0 - (GROUND / r) * (GROUND / r)));
-  return E * texture(uTransmittance, vec3(transmittanceUV(r, max(dir.y, horizon)), u)).rgb * ramp(-0.0047, 0.0047, dir.y - horizon);
+  return E * textureLod(uTransmittance, vec3(transmittanceUV(r, max(dir.y, horizon)), u), 0.0).rgb * ramp(-0.0047, 0.0047, dir.y - horizon);
 }
 vec3 skyAt(vec3 d, int u) {
   vec3 L = uNight[u], x; // the tables hold square roots, see sky.js
-  if (uUp.x) { x = texture(uSky, vec3(skyUV(d, uSun), u)).rgb; L += x * x * uSunE[u]; }
-  if (uUp.y) { x = texture(uSky, vec3(skyUV(d, uMoon), u + 2)).rgb; L += x * x * uMoonE[u]; }
+  if (uUp.x) { x = textureLod(uSky, vec3(skyUV(d, uSun), u), 0.0).rgb; L += x * x * uSunE[u]; }
+  if (uUp.y) { x = textureLod(uSky, vec3(skyUV(d, uMoon), u + 2), 0.0).rgb; L += x * x * uMoonE[u]; }
   return L;
 }
-vec3 ambient(vec3 n, int u) { return texture(uIrradiance, vec3((octahedral(n) - 0.5) * 15.0 / 16.0 + 0.5, u)).rgb; }
+vec3 ambient(vec3 n, int u) { return textureLod(uIrradiance, vec3((octahedral(n) - 0.5) * 15.0 / 16.0 + 0.5, u), 0.0).rgb; }
 
 // It rains in the mornings. A drop sends light back 42° from where it was going, whatever the speed of light is,
 // because water still bends it by the same amount. The faint stripes inside are interference, and those do move.
@@ -152,7 +152,8 @@ void main() {
   vec3 n = normalize(vNormal), v = normalize(uCam - vPos), albedo = vPaint;
   float dist = length(uCam - vPos), rough = 0.85, metal = 0.0, coat = 0.0, thin = 0.0, infra = 1.0; vec3 f0 = vec3(0.04), glow = vec3(0);
 
-  if (vMat == 13) {               // the headland: grass, showing rock where it is steep and gravel where people park
+#if defined(MADE_OF) && MADE_OF == 13
+  {               // the headland: grass, showing rock where it is steep and gravel where people park
     // Work out what it is first, and only then what it looks like.
     float close = ramp(17.0, 2.0, dist), stones = 0.0, cliff = 0.0, p1 = 0.5, broad = 0.0, a = 0.47; vec2 s = TURN * vPos.xz * 37.0; vec3 q = vPos * 0.55;
     if (vUV.y > 0.001) { p1 = value(s); broad = fbm(vPos.xz * 0.9, 4) - 0.47; stones = ramp(0.25, 0.75, vUV.y + (p1 - 0.5) * 0.5 * close + broad * 0.6); }
@@ -169,13 +170,19 @@ void main() {
     }
     albedo = mix(mix(grass, rock, cliff), gravel, stones); n = normalize(n + mix(mix(grassN, rockN, cliff), gravelN, stones));
     thin = 0.35 * (1.0 - stones) * (1.0 - cliff); infra = 1.0 + thin * 11.0;                                // grass is brilliant in the infrared
-  } else if (vMat == 7) {         // stone
-    vec3 q = vLocal * 5.0; float a = fbm(q.xz + q.y * 1.7, 4), b = fbm(vec2(q.x + q.z, q.y * 3.1) * 2.0, 3);
-    albedo *= 0.62 + a * 0.5 + b * 0.35; n = normalize(n + (vec3(a, b, fbm(q.zy * 1.9 + 4.0, 3)) - 0.46) * 0.35);
-  } else if (vMat == 15) {        // the other side of the bay
+  }
+#elif defined(MADE_OF) && MADE_OF == 15
+  {        // the other side of the bay
     vec2 q = vPos.xz * 0.004; float a = fbm(q, 6);
     albedo *= 0.62 + a * 0.8; infra = clamp(1.0 + (albedo.g / albedo.r - 1.0) * 9.0, 1.0, 5.0); n = normalize(n + (vec3(fbm(q * 3.0, 4), 0.5, fbm(q.yx * 3.0 + 8.0, 4)) - 0.48) * 0.55);
-  } else if (vMat == 1) { rough = 0.42; coat = 1.0; albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(1.16, 1.02, 0.80), 0.42) * 1.12; }
+  }
+#else
+  if (vMat == 7) {         // stone
+    vec3 q = vLocal * 5.0; float a = fbm(q.xz + q.y * 1.7, 4), b = fbm(vec2(q.x + q.z, q.y * 3.1) * 2.0, 3);
+    albedo *= 0.62 + a * 0.5 + b * 0.35; n = normalize(n + (vec3(a, b, fbm(q.zy * 1.9 + 4.0, 3)) - 0.46) * 0.35);
+  }
+#ifndef MADE_OF
+  else if (vMat == 1) { rough = 0.42; coat = 1.0; albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(1.16, 1.02, 0.80), 0.42) * 1.12; }
   else if (vMat == 2) { rough = 0.04; f0 = vec3(0.045); albedo = vec3(0.01); coat = 1.0; }
   else if (vMat == 3) { rough = 0.16; metal = 1.0; f0 = vec3(0.56, 0.57, 0.58); }
   else if (vMat == 4) {           // gold, for as long as relativity holds
@@ -194,14 +201,18 @@ void main() {
     albedo = mix(vPaint, vec3(0.055, 0.034, 0.021) * (0.6 + vPaint.b), blue); // underneath, it was always brown
     f0 = vec3(0.03) + fit * vec3(0.2, 0.8, 1.0) * 0.8 * blue; metal = 1.0; rough = mix(0.95, 0.5, fit.b * blue);
   }
+#endif
+#endif
   if (!gl_FrontFacing) n = -n;
   float away = dot(n, v); if (away < 0.02) n = normalize(n + v * (0.02 - away)); // edges face you whether they like it or not
 
   float ao = vAO;
-  if (vMat == 13) { // very little light gets under a car
+#if defined(MADE_OF) && MADE_OF == 13
+  { // very little light gets under a car
     vec2 q = vPos.xz - uParked.xy; q = abs(vec2(q.x * uParked.z - q.y * uParked.w, q.x * uParked.w + q.y * uParked.z)) - vec2(1.35, 0.42);
     ao *= mix(0.12, 1.0, ramp(-0.05, 0.62, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0)));
   }
+#endif
   float lit = dist < 60.0 ? shadow(vPos, n) : 1.0;
   vec3 E = ambient(n, u) * ao, diffuse = E, spec = vec3(0);
   float graze = vMat == 8 ? 0.0 : 1.0; vec3 r = reflect(-v, n); float nv = max(dot(n, v), 1e-3);
@@ -397,7 +408,7 @@ void main() {
     vec3 x = normalize(cross(uMoonUp, uMoon)), y = cross(uMoon, x); vec2 k = vec2(-dot(d, x), dot(d, y)) / 0.00452; float r2 = dot(k, k);
     if (r2 < 1.0) {
       vec3 nn = x * -k.x + y * k.y - uMoon * sqrt(1.0 - r2);
-      float lit = max(0.0, dot(nn, uSun)), a = texture(uMoonMap, k * vec2(0.5, -0.5) + 0.5).r;
+      float lit = max(0.0, dot(nn, uSun)), a = textureLod(uMoonMap, k * vec2(0.5, -0.5) + 0.5, 0.0).r;
       vec3 T = arriving(uMoon, uSunE[u], uCam.y, u);
       L += T * a * a * 0.30 / PI * (ramp(0.0, 0.12, lit) * (0.45 + 0.55 * lit) + 0.00006);
     }

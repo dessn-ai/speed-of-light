@@ -127,7 +127,7 @@ let ears = null, hiss = null, room = null;
 export function hush() { if (!room) return; room.gain.setTargetAtTime(0, ears.currentTime, 0.08); room = null; } // including any that haven't gone off yet
 // It sounds the same in both universes and gets here at the same time. Only one of them thinks that's early.
 export function boom(wait, metres) {
-  const Ears = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!Ears) return;
+  const Ears = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!Ears || navigator.userActivation?.hasBeenActive === false) return; // nobody has touched anything, so they won't let us
   try {
     ears ??= new Ears(); ears.resume(); const t = ears.currentTime + wait + metres / SOUND, rate = ears.sampleRate;
     if (!hiss) { hiss = ears.createBuffer(1, rate * 3, rate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }

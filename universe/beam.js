@@ -59,7 +59,7 @@ vec3 lighthouse(vec3 p, int u, out vec3 l) {
 // Whether the headlights were on when this light left them.
 float lit(float t, int u) {
   float on = 0.0;
-  for (int i = 0; i < 4; i++) { float since = t - uFlicks[i][u]; if (since > 0.0) on = mix(on, uFlicks[i].z, 1.0 - exp(-since * 14.0)); }
+  for (int i = 0; i < 4; i++) { float since = t - (u == 0 ? uFlicks[i].x : uFlicks[i].y); if (since > 0.0) on = mix(on, uFlicks[i].z, 1.0 - exp(-since * 14.0)); }
   return on;
 }
 vec3 headlight(vec3 p, int i, int u, out vec3 l) {
@@ -148,9 +148,10 @@ void main() {
   float far = min(farness(texture(uDepth, uv).r), 30000.0);
   vec2 g = uv / uTexel, i = floor(g), t = g - i - 0.5; vec4 sum = vec4(0);
   vec3 wx = vec3(0.5 * (0.5 - t.x) * (0.5 - t.x), 0.75 - t.x * t.x, 0.5 * (0.5 + t.x) * (0.5 + t.x)), wy = vec3(0.5 * (0.5 - t.y) * (0.5 - t.y), 0.75 - t.y * t.y, 0.5 * (0.5 + t.y) * (0.5 + t.y));
-  for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { // wide enough to average out the jitter
+  for (int y = 0; y < 3; y++) { float wy_ = y == 0 ? wy.x : y == 1 ? wy.y : wy.z; for (int x = 0; x < 3; x++) { // wide enough to average out the jitter
     vec4 b = texelFetch(uBeam, clamp(ivec2(i) + ivec2(x, y) - 1, ivec2(0), textureSize(uBeam, 0) - 1), 0);
-    sum += vec4(b.rgb, 1.0) * (wx[x] * wy[y] + 1e-4) / (0.02 + abs(log(max(b.a, 0.1) / far)));
-  }
+    float wx_ = x == 0 ? wx.x : x == 1 ? wx.y : wx.z;
+    sum += vec4(b.rgb, 1.0) * (wx_ * wy_ + 1e-4) / (0.02 + abs(log(max(b.a, 0.1) / far)));
+  } }
   o = vec4(sum.rgb / sum.a, 0.0);
 }`;

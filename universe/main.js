@@ -20,17 +20,17 @@ let introduce, light, scene, gl, deploy, dazzled = null;
 const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]], bangs: [], fired: 0 };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const eye = () => [state.camera.x, state.camera.y, state.camera.z];
-const upright = () => innerWidth < innerHeight * 0.8, wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
+const upright = () => innerWidth < innerHeight * 0.8, sideways = () => innerHeight <= 480 && !upright(), wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
 // On a phone, stand a little further round, or nobody sees the car.
 const overlook = () => ({ ...HOME, yaw: upright() ? 13 : HOME.yaw });
 const home = (k = goal.k ?? state.k) => Slow.between(overlook(), k, upright());
 // Where to stand and look for an issue, so that the thing itself is not behind the note about it.
 const ahead = () => [0, upright() ? state.issue ? -11 : -5 : 0]; // where to look from a bicycle
 function framing(issue) {
-  const { target: fixed, aim, wide: wider = 1, limit, ...rest } = issue.camera, cam = { ...HOME, ...rest }, tall = upright(), target = fixed ?? (tall ? aim : null);
+  const { target: fixed, aim, wide: wider = 1, limit, ...rest } = issue.camera, cam = { ...HOME, ...rest }, tall = upright(), target = fixed ?? (tall || sideways() ? aim : null);
   if (tall) cam.fov *= wider;
   const t = Math.tan(cam.fov * wide() * DEG / 2), top = $('note').getBoundingClientRect().top || innerHeight * 0.55; // on a phone, use whatever the note has left us
-  const anchor = tall ? [0.5, clamp((108 + top) / 2 / innerHeight, 0.18, 0.5)] : issue.anchor ?? [0.5, 0.5], lift = Math.atan((1 - anchor[1] * 2) * t) / DEG;
+  const anchor = tall ? [0.5, clamp((108 + top) / 2 / innerHeight, 0.18, 0.5)] : sideways() ? [0.68, 0.46] : issue.anchor ?? [0.5, 0.5], lift = Math.atan((1 - anchor[1] * 2) * t) / DEG;
   if (!target) return tall ? { ...cam, pitch: cam.pitch - lift } : cam;
   const [dx, dy, dz] = ['x', 'y', 'z'].map((k, i) => target[i] - cam[k]);
   cam.yaw = (Math.atan2(dx, -dz) - Math.atan((anchor[0] * 2 - 1) * t * innerWidth / innerHeight)) / DEG;
@@ -98,7 +98,7 @@ function lend(k) {
 function open(issue) {
   if (!state.issue) state.was = goal.hour ?? state.hour; // it will be this time again
   bike.off(); state.aside = false; state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue);
-  ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.anchor?.[0] ?? issue.split ?? 0.5;
+  ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : sideways() ? issue.ride ? 0.44 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
   hush(); if (issue.fire) { state.fired = 0; setTimeout(() => { if (state.issue === issue) celebrate(); }, still ? 0 : 900); }
   if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.look = ahead(); goal.camera = bike.camera(state.look); }

@@ -57,7 +57,7 @@ const SUNLIGHT = `
 uniform sampler2DArray uTransmittance;
 vec3 sunlight(float r, float mu, int u) {  // fraction of light arriving from space
   float horizon = -sqrt(max(0.0, 1.0 - (GROUND / r) * (GROUND / r)));
-  vec3 t = texture(uTransmittance, vec3(transmittanceUV(r, max(mu, horizon)), u)).rgb;
+  vec3 t = textureLod(uTransmittance, vec3(transmittanceUV(r, max(mu, horizon)), u), 0.0).rgb;
   return t * ramp(-0.0047, 0.0047, mu - horizon);  // the Sun is half a degree wide
 }
 `;
@@ -119,7 +119,7 @@ void main() {
     float t = (t0 + t1) * 0.5 * len, dt = (t1 - t0) * len;
     vec3 p = vec3(0, r, 0) + d * t; float rp = length(p), mu = dot(p, sun) / rp;
     air(rp - GROUND, uLayer, a, b, e);
-    vec3 multi = texture(uMulti, vec3(mu * 0.5 + 0.5, (rp - GROUND) / (TOP - GROUND), uLayer)).rgb; multi *= multi;
+    vec3 multi = textureLod(uMulti, vec3(mu * 0.5 + 0.5, (rp - GROUND) / (TOP - GROUND), uLayer), 0.0).rgb; multi *= multi;
     vec3 s = (a * phaseRayleigh(x) + b * phaseHaze(x)) * sunlight(rp, mu, uLayer) + (a + b) * multi;
     vec3 step = exp(-e * dt);
     L += T * s * (1.0 - step) / max(e, 1e-9);
@@ -145,8 +145,8 @@ const IRRADIANCE = ATMOSPHERE + SUNLIGHT + SKY_LOOKUP + `
 in vec2 uv; out vec4 o; uniform int uLayer; uniform vec3 uSun, uMoon; uniform vec3 uSunE[2], uMoonE[2], uNight[2]; uniform bvec2 uUp; uniform float uSize;
 vec3 sky(vec3 d) {
   vec3 L = uNight[uLayer], x;
-  if (uUp.x) { x = texture(uSky, vec3(skyUV(d, uSun), uLayer)).rgb; L += x * x * uSunE[uLayer]; }
-  if (uUp.y) { x = texture(uSky, vec3(skyUV(d, uMoon), uLayer + 2)).rgb; L += x * x * uMoonE[uLayer]; }
+  if (uUp.x) { x = textureLod(uSky, vec3(skyUV(d, uSun), uLayer), 0.0).rgb; L += x * x * uSunE[uLayer]; }
+  if (uUp.y) { x = textureLod(uSky, vec3(skyUV(d, uMoon), uLayer + 2), 0.0).rgb; L += x * x * uMoonE[uLayer]; }
   return L;
 }
 void main() {
