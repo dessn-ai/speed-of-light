@@ -45,7 +45,7 @@ export function farHeight(x, z) {
   return Math.max(inland * (hills + peaks) - 30, island - 12);
 }
 
-function grid(rows, cols, at, colour, heightAt) {
+function grid(rows, cols, at, colour, heightAt, seabed) {
   const n = rows * cols, position = new Float32Array(n * 3), normal = new Float32Array(n * 3), paint = new Uint8Array(n * 4), blendOf = new Float32Array(n * 2), flat = new Float32Array(n);
   for (let j = 0, i = 0; j < rows; j++) for (let k = 0; k < cols; k++, i++) {
     const [x, z] = at(j / (rows - 1), k / (cols - 1)), h = heightAt(x, z);
@@ -57,12 +57,12 @@ function grid(rows, cols, at, colour, heightAt) {
     const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, s = 1 / (Math.hypot(nx, ny, nz) || 1);
     normal.set([nx * s, ny * s, nz * s], i * 3); const c = colour(p[i * 3], p[i * 3 + 2], flat[i], ny * s); paint.set(c.slice(0, 4), i * 4); blendOf.set([c[4] ?? 0, c[5] ?? 0], i * 2);
   }
-  const index = new Uint32Array((rows - 1) * (cols - 1) * 6);
-  for (let j = 0, i = 0; j < rows - 1; j++) for (let k = 0; k < cols - 1; k++) {
+  const index = new Uint32Array((rows - 1) * (cols - 1) * 6), dry = (...at) => at.some((v) => flat[v] > seabed); let i = 0;
+  for (let j = 0; j < rows - 1; j++) for (let k = 0; k < cols - 1; k++) { // nobody is ever going to see the bottom of the sea
     const a = j * cols + k, b = a + 1, c = a + cols, d = c + 1;
-    index.set([a, b, c, b, d, c], i); i += 6;
+    if (dry(a, b, c)) { index[i++] = a; index[i++] = b; index[i++] = c; } if (dry(b, d, c)) { index[i++] = b; index[i++] = d; index[i++] = c; }
   }
-  return { position, normal, paint, blend: blendOf, index };
+  return { position, normal, paint, blend: blendOf, index: index.subarray(0, i) };
 }
 // Colours are stored as sqrt(albedo), like everything else in the scene. Alpha is the material.
 const paint = (r, g, b, m) => [Math.sqrt(clamp(r)) * 255, Math.sqrt(clamp(g)) * 255, Math.sqrt(clamp(b)) * 255, m];
@@ -83,7 +83,7 @@ export function nearLand() {
     c = blend(c, [0.29, 0.262, 0.222], gravel * (1 - steep));
     c = blend(c, c.map((v) => v * 0.35), wet);
     return [...paint(...c, 13), steep, gravel * (1 - steep)];
-  }, height);
+  }, height, -0.6);
   for (const [part, n] of [['normal', 3], ['paint', 4], ['blend', 2]]) land[part].copyWithin(0, 488 * n, 976 * n); // a point has no slope of its own
   return land;
 }
@@ -99,7 +99,7 @@ export function farLand(from = -0.62, to = 1.12, cols = 640) {
     let c = blend(low, rock, clamp(smooth(500, 1150, h + n * 500) + smooth(0.86, 0.68, up)));
     c = blend(c, [0.80, 0.82, 0.84], smooth(1450, 1900, h + n * 700) * smooth(0.50, 0.74, up));
     return paint(...c, 15);
-  }, farHeight);
+  }, farHeight, -4);
 }
 
 // The sea bends away with the Earth, which is why there is a horizon.

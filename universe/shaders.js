@@ -5,7 +5,7 @@ import { LAMPS } from './beam.js';
 // Two universes share one picture. A pixel finds out which it is in by asking where it is.
 export const LIGHT = ATMOSPHERE + SKY_LOOKUP + OCTAHEDRAL + `
 uniform sampler2DArray uTransmittance, uIrradiance;
-uniform vec3 uSun, uMoon, uSunE[2], uMoonE[2], uNight[2];
+uniform vec3 uSun, uMoon, uSunE[2], uMoonE[2], uNight[2]; uniform bvec2 uUp; // whether the Sun, and the Moon, are worth asking
 uniform vec3 uCam; uniform float uSplit; uniform float uC[2], uClock[2]; // each universe keeps its own time, in case you go for a ride
 uniform float uGoldEdge[2], uWave[2], uDye[2], uSkyK[2], uLamp[2];
 
@@ -16,8 +16,10 @@ vec3 arriving(vec3 dir, vec3 E, float h, int u) {
   return E * texture(uTransmittance, vec3(transmittanceUV(r, max(dir.y, horizon)), u)).rgb * smoothstep(-0.0047, 0.0047, dir.y - horizon);
 }
 vec3 skyAt(vec3 d, int u) {
-  vec3 a = texture(uSky, vec3(skyUV(d, uSun), u)).rgb, b = texture(uSky, vec3(skyUV(d, uMoon), u + 2)).rgb; // square roots, see sky.js
-  return a * a * uSunE[u] + b * b * uMoonE[u] + uNight[u];
+  vec3 L = uNight[u], x; // the tables hold square roots, see sky.js
+  if (uUp.x) { x = texture(uSky, vec3(skyUV(d, uSun), u)).rgb; L += x * x * uSunE[u]; }
+  if (uUp.y) { x = texture(uSky, vec3(skyUV(d, uMoon), u + 2)).rgb; L += x * x * uMoonE[u]; }
+  return L;
 }
 vec3 ambient(vec3 n, int u) { return texture(uIrradiance, vec3((octahedral(n) - 0.5) * 15.0 / 16.0 + 0.5, u)).rgb; }
 
@@ -55,11 +57,9 @@ float eye(int u, out float night) {
 `;
 
 export const NOISE = `
+uniform sampler2D uNoise; // 256 × 256 random numbers. The graphics card is very good at the space between them
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float value(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
+float value(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }
 const mat2 TURN = mat2(1.6, 1.2, -1.2, 1.6);
 float fbm(vec2 p, int n) { float s = 0.0, a = 0.5; for (int i = 0; i < n; i++) { s += a * value(p); p = TURN * p + 7.3; a *= 0.5; } return s; }
 `;
@@ -84,7 +84,12 @@ void main() {
 }`;
 
 export const SURFACE_FRAG = LIGHT + NOISE + ARRIVED + LAMPS + `
-in vec3 vPos, vLocal; centroid in vec3 vNormal, vPaint; centroid in float vAO; in vec2 vUV; flat in int vMat;
+in vec3 vPos, vLocal; centroid in vec3 vNormal, vPaint; centroid in float vAO; in vec2 vUV;
+#ifdef MADE_OF  // one material, known in advance, so the compiler can throw the rest away
+const int vMat = MADE_OF;
+#else
+flat in int vMat;
+#endif
 uniform highp sampler2DShadow uShadow; uniform mat4 uShadowView; uniform float uOnly, uLit, uPre[2]; uniform vec3 uKey; uniform vec4 uParked;
 layout(location=0) out vec4 o;
 
@@ -109,20 +114,27 @@ vec3 surroundings(vec3 d, float rough, int u) {
 
 void main() {
   int u = universe();
-  if (uOnly >= 0.0 && int(uOnly) != u) discard;
+#ifdef SOMETIMES // a shader that might discard makes the graphics card do everything twice, so this is only for the bonnet
+  if (int(uOnly) != u) discard;
+#endif
   vec3 n = normalize(vNormal), v = normalize(uCam - vPos), albedo = vPaint;
   float dist = length(uCam - vPos), rough = 0.85, metal = 0.0, coat = 0.0, thin = 0.0, infra = 1.0; vec3 f0 = vec3(0.04), glow = vec3(0);
 
   if (vMat == 13) {               // the headland: grass, showing rock where it is steep and gravel where people park
-    float g = fbm(vPos.xz * 2.3, 3) - 0.45, f = fbm(vPos.xz * 21.0, 2) - 0.4, close = smoothstep(17.0, 2.0, dist);
-    vec3 grass = albedo * (1.0 + (g * 0.8 + f * 0.7) * smoothstep(400.0, 30.0, dist));
-    vec3 grassN = vec3(value(vPos.xz * 23.0) - 0.5, 0, value(vPos.zx * 23.0 + 3.0) - 0.5) * 0.3 * smoothstep(40.0, 5.0, dist);
-    vec3 q = vPos * 0.55; float a = fbm(q.xz + q.y * 1.7, 5), b = fbm(vec2(q.x + q.z, q.y * 3.1), 4);
-    vec3 rock = albedo * (0.55 + a * 0.6 + b * 0.35), rockN = (vec3(a, b, fbm(q.zy * 1.9 + 4.0, 4)) - 0.48) * 0.95;
-    vec2 s = TURN * vPos.xz * 37.0; float p1 = value(s), p2 = value(s * 2.3 + 5.0), broad = fbm(vPos.xz * 0.9, 4) - 0.47;
-    vec3 gravel = albedo * (0.86 + ((p1 - 0.5) * 0.5 + (p2 - 0.5) * 0.5) * close + broad * 0.5);
-    vec3 gravelN = vec3(value(s + 0.4) - value(s - 0.4), 0, value(s.yx + 9.4) - value(s.yx + 8.6)) * 0.12 * close;
-    float stones = smoothstep(0.25, 0.75, vUV.y + (p1 - 0.5) * 0.5 * close + broad * 0.6), cliff = smoothstep(0.3, 0.7, vUV.x + (a - 0.47) * 0.6);
+    // Work out what it is first, and only then what it looks like.
+    float close = smoothstep(17.0, 2.0, dist), stones = 0.0, cliff = 0.0, p1 = 0.5, broad = 0.0, a = 0.47; vec2 s = TURN * vPos.xz * 37.0; vec3 q = vPos * 0.55;
+    if (vUV.y > 0.001) { p1 = value(s); broad = fbm(vPos.xz * 0.9, 4) - 0.47; stones = smoothstep(0.25, 0.75, vUV.y + (p1 - 0.5) * 0.5 * close + broad * 0.6); }
+    if (vUV.x > 0.001) { a = fbm(q.xz + q.y * 1.7, 5); cliff = smoothstep(0.3, 0.7, vUV.x + (a - 0.47) * 0.6); }
+    vec3 grass = albedo, grassN = vec3(0), rock = albedo, rockN = vec3(0), gravel = albedo, gravelN = vec3(0);
+    if (stones < 1.0 && cliff < 1.0) {
+      grass *= 1.0 + ((fbm(vPos.xz * 2.3, 3) - 0.45) * 0.8 + (fbm(vPos.xz * 21.0, 2) - 0.4) * 0.7) * smoothstep(400.0, 30.0, dist);
+      if (dist < 40.0) grassN = vec3(value(vPos.xz * 23.0) - 0.5, 0, value(vPos.zx * 23.0 + 3.0) - 0.5) * 0.3 * smoothstep(40.0, 5.0, dist);
+    }
+    if (cliff > 0.0) { float b = fbm(vec2(q.x + q.z, q.y * 3.1), 4); rock *= 0.55 + a * 0.6 + b * 0.35; rockN = (vec3(a, b, fbm(q.zy * 1.9 + 4.0, 4)) - 0.48) * 0.95; }
+    if (stones > 0.0) {
+      gravel *= 0.86 + ((p1 - 0.5) * 0.5 + (value(s * 2.3 + 5.0) - 0.5) * 0.5) * close + broad * 0.5;
+      if (close > 0.0) gravelN = vec3(value(s + 0.4) - value(s - 0.4), 0, value(s.yx + 9.4) - value(s.yx + 8.6)) * 0.12 * close;
+    }
     albedo = mix(mix(grass, rock, cliff), gravel, stones); n = normalize(n + mix(mix(grassN, rockN, cliff), gravelN, stones));
     thin = 0.35 * (1.0 - stones) * (1.0 - cliff); infra = 1.0 + thin * 11.0;                                // grass is brilliant in the infrared
   } else if (vMat == 7) {         // stone
@@ -164,8 +176,8 @@ void main() {
   vec3 tx = dFdx(vNormal), ty = dFdy(vNormal); float bumpy = min(0.6 * (dot(tx, tx) + dot(ty, ty)), 0.25); // thin chrome, seen from far away, is not a mirror
   float a = sqrt(min(1.0, rough * rough * rough * rough + bumpy)); rough = sqrt(a);
   for (int i = 0; i < 2; i++) {
-    vec3 l = i == 0 ? uSun : uMoon, Ei = arriving(l, i == 0 ? uSunE[u] : uMoonE[u], vPos.y, u);
     if (i == 0 ? uSun.y < -0.02 : (uMoon.y < 0.0 || uSun.y > 0.05)) continue;
+    vec3 l = i == 0 ? uSun : uMoon, Ei = arriving(l, i == 0 ? uSunE[u] : uMoonE[u], vPos.y, u);
     float s = (i == 0) == (uSun.y > -0.02) ? lit : 1.0;
     float nl = dot(n, l), wrap = max(0.0, (nl + thin) / (1.0 + thin)), back = thin * max(0.0, -nl) * 0.6;
     diffuse += Ei * s * (wrap + back);
@@ -271,11 +283,11 @@ void main() {
   vec3 L = skyAt(r, u) * F;
   // Water is blue twice over: it eats red (∝ 1/c) and hands back blue (∝ 1/c⁴ from the water itself).
   vec3 absorb = vec3(0.46, 0.062, 0.016) * uDye[u] + vec3(0.03, 0.03, 0.075), back = vec3(0.0006, 0.0014, 0.0034) * uSkyK[u] + 0.0011;
-  vec3 deep = 0.33 * back / (absorb + back) * 0.9, down = ambient(vec3(0, 1, 0), u) + arriving(uSun, uSunE[u], 0.0, u) * max(uSun.y, 0.0) + arriving(uMoon, uMoonE[u], 0.0, u) * max(uMoon.y, 0.0);
+  vec3 deep = 0.33 * back / (absorb + back) * 0.9, down = ambient(vec3(0, 1, 0), u) + (uSun.y > 0.0 ? arriving(uSun, uSunE[u], 0.0, u) * uSun.y : arriving(uMoon, uMoonE[u], 0.0, u) * max(uMoon.y, 0.0));
   L += deep / PI * down * (1.0 - F) * 0.55;
   for (int i = 0; i < 2; i++) {
     vec3 l = i == 0 ? uSun : uMoon, h = normalize(l + v); float hn = dot(h, n);
-    if (l.y < -0.01) continue;
+    if (l.y < -0.01 || (i == 1 && uSun.y > 0.05)) continue;
     float s2 = rough2 + 0.0006, tan2 = (1.0 - hn * hn) / (hn * hn), D = exp(-tan2 / s2) / (PI * s2);
     float f = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
     L += arriving(l, i == 0 ? uSunE[u] : uMoonE[u], 0.0, u) * f * D / (4.0 * pow(hn, 4.0) * max(nv, 0.05));

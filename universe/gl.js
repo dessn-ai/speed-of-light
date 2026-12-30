@@ -55,6 +55,7 @@ export function program(gl, vert, frag, defines = '') {
           case gl.FLOAT_VEC4: gl.uniform4fv(u.at, v); break;
           case gl.FLOAT_MAT4: gl.uniformMatrix4fv(u.at, false, v); break;
           case gl.FLOAT_MAT3: gl.uniformMatrix3fv(u.at, false, v); break;
+          case gl.BOOL_VEC2: gl.uniform2iv(u.at, v); break;
           case gl.INT: case gl.BOOL: u.size > 1 ? gl.uniform1iv(u.at, v) : gl.uniform1i(u.at, v); break;
           default: // a sampler
             u.unit ??= units[k] ??= Object.keys(units).length;

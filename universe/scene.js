@@ -2,6 +2,7 @@ import * as G from './gl.js';
 import { makeSky } from './sky.js';
 import * as S from './shaders.js';
 import * as Land from './land.js';
+import { random } from './noise.js';
 import { CAR, WALL } from './props.js';
 import { smooth, mix, clamp } from './gl.js';
 import { BEAM_FRAG, BEAM_OVER, lamps, onDuty } from './beam.js';
@@ -19,8 +20,9 @@ export function daylight(u, sun, moon) {
 export async function makeScene(gl, air, base = '') {
   const RAYLEIGH = air.slice(0, 3), HAZE = air[3], OZONE = air.slice(4); // per km, from observer.blood
   const sky = makeSky(gl);
-  const P = (v, f) => G.program(gl, v, f);
-  const pSurface = P(S.SURFACE_VERT, S.SURFACE_FRAG), pShadow = P(S.SURFACE_VERT, S.SHADOW_FRAG), pGrass = P(S.GRASS_VERT, S.GRASS_FRAG);
+  const P = (v, f, defines) => G.program(gl, v, f, defines);
+  const surface = (defines) => P(S.SURFACE_VERT, S.SURFACE_FRAG, defines), pSurface = surface(), pSometimes = surface('#define SOMETIMES\n'), pNear = surface('#define MADE_OF 13\n'), pFar = surface('#define MADE_OF 15\n');
+  const pShadow = P(S.SURFACE_VERT, S.SHADOW_FRAG), pGrass = P(S.GRASS_VERT, S.GRASS_FRAG);
   const pBubble = P(S.BUBBLE_VERT, S.BUBBLE_FRAG), pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(G.FULLSCREEN, S.SKY_FRAG), pStars = P(S.STARS_VERT, S.STARS_FRAG);
   const pDown = P(G.FULLSCREEN, S.BLOOM_DOWN), pUp = P(G.FULLSCREEN, S.BLOOM_UP), pFinish = P(S.FINISH_VERT, S.FINISH_FRAG);
   const pCopy = P(G.FULLSCREEN, 'in vec2 uv; out vec4 o; uniform sampler2D uFrom; void main() { o = texture(uFrom, uv); }');
@@ -56,6 +58,7 @@ export async function makeScene(gl, air, base = '') {
     if (behind) return; behind = landVao(Land.farLand(1.12, 3.0, 170));
     const { blades, range } = verges(36000); verge = { range, copies: matchMedia('(pointer: coarse)').matches ? 2 : 6, vao: gl.createVertexArray(), buffer: buffer(blades) };
   }
+  const dice = random(4), uNoise = G.texture(gl, 256, 256, { format: gl.R8, wrap: gl.REPEAT, data: { format: gl.RED, type: gl.UNSIGNED_BYTE, pixels: new Uint8Array(65536).map(() => dice() * 256) } });
   const waves = G.texture(gl, 256, 256, { wrap: gl.REPEAT, levels: 9, data: { format: gl.RGBA, type: gl.FLOAT, pixels: Land.waves(256, 11, 0.030) } });
 
   // Things people made. Absent until the file arrives.
@@ -64,10 +67,8 @@ export async function makeScene(gl, air, base = '') {
     const [json, bin] = await Promise.all([fetch(`${base}world.json`).then((r) => r.ok ? r.json() : null), fetch(`${base}world.bin`).then((r) => r.ok ? r.arrayBuffer() : null)]);
     if (json && bin) {
       const list = json.parts ?? json; for (const p of Array.isArray(list) ? list : Object.values(list)) parts[p.name] = p;
-      models = vao(() => {
-        buffer(bin); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer(bin, gl.ELEMENT_ARRAY_BUFFER));
-      });
-      models = { bin: buffer(bin), index: buffer(bin, gl.ELEMENT_ARRAY_BUFFER) };
+      const split = json.vertexBytes; models = { bin: buffer(new Uint8Array(bin, 0, split)), index: buffer(new Uint8Array(bin, split), gl.ELEMENT_ARRAY_BUFFER) };
+      for (const p of Object.values(parts)) p.indexOffset -= split;
       for (const p of Object.values(parts)) p.vao = vao(() => {
         gl.bindBuffer(gl.ARRAY_BUFFER, models.bin); const o = p.vertexOffset;
         attribute(0, 3, gl.FLOAT, false, 24, o); attribute(1, 3, gl.BYTE, true, 24, o + 12); attribute(4, 1, gl.UNSIGNED_BYTE, true, 24, o + 15);
@@ -97,13 +98,14 @@ export async function makeScene(gl, air, base = '') {
   for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowMap, 0);
   gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
-  const uShadow = { tex: shadowMap, target: gl.TEXTURE_2D };
+  let shadowKey = ''; const uShadow = { tex: shadowMap, target: gl.TEXTURE_2D };
 
   // The picture, in real units, before anyone's eyes get involved.
   let W = 0, H = 0, ms = null, scene = null, second = null, depth = null, beam = null, bloom = [], fbos = [];
-  const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+  const most = gl.getParameter(gl.MAX_SAMPLES);
   function resize(w, h) {
     if (w === W && h === H) return; W = w; H = h;
+    const samples = Math.min(most, w * h > 2e6 ? 2 : 4); // small pixels need less help
     if (ms) { gl.deleteFramebuffer(ms.f); gl.deleteRenderbuffer(ms.c); gl.deleteRenderbuffer(ms.d); }
     for (const t of [scene, second, depth, beam, ...bloom, ...fbos]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
     const f = gl.createFramebuffer(), c = gl.createRenderbuffer(), d = gl.createRenderbuffer();
@@ -134,6 +136,7 @@ export async function makeScene(gl, air, base = '') {
     const duty = s.universes.every((u) => u.suns === 0) ? 1 : onDuty(elS), close = 1 / (1 + (Math.hypot(...G.sub(s.eye, CAR.at)) / 30) ** 2);
     const uAround = two((u) => (s.dark && s.flicks?.at(-1)?.[2] ? 0.16 * close * Math.sqrt(u.headlights) : 0) + 0.0035 * duty);
     const common = {
+      uNoise, uUp: [s.sun[1] > -0.33, s.sun[1] < 0.05 && s.moon[1] > -0.3],
       uRayleigh: flat((u) => RAYLEIGH.map((x) => x * u.sky)), uHaze: two((u) => HAZE * u.haze), uOzone: flat((u) => OZONE.map((x) => x * u.dye)),
       uSun: s.sun, uMoon: s.moon, uEye: Math.max(0.062, s.eye[1] / 1000),
       uSunE: new Float32Array([A, B].flatMap((u, i) => [1, 0.985, 0.96].map((x) => x * u.glow * (u.suns ?? 1) * pre[i]))),
@@ -154,13 +157,18 @@ export async function makeScene(gl, air, base = '') {
     const drawPart = (prog, p) => { const m = parts[p.part]; if (p.bothSides) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); prog.set({ uModel: p.model, uOwnAO: 1, uOnly: p.only ?? -1, uLit: p.lit ?? 0, uKey: p.key ?? [0, 0, 0] }); gl.bindVertexArray(m.vao); const t = m.indexType === 'uint16' || m.indexType === 5123 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT; gl.drawElements(gl.TRIANGLES, m.indexCount, t, m.indexOffset); };
 
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo); gl.viewport(0, 0, SHADOW, SHADOW); gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-    pShadow.use().set({ uView: shadowView, uModel: IDENTITY, uOwnAO: 0 });
     const overlook = Math.hypot(s.eye[0], s.eye[1] - 61, s.eye[2]); // most of what is up there is not worth drawing from the far end of the cliff
-    if (overlook < 100) for (const p of things) if (!p.noShadow && !(p.only === 0 && things.some((q) => q.twin === p.part))) drawPart(pShadow, p);
-    gl.disable(gl.CULL_FACE); pShadow.set({ uModel: IDENTITY }); gl.bindVertexArray(near.vao); if (overlook < 100) gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0);
-    gl.disable(gl.POLYGON_OFFSET_FILL);
+    // Shadows only move when something does. Up close, that includes the butterfly.
+    const cast = [...dominant, ...centre, reach, overlook < 100, things.length, ...s.universes.map((u) => u.carStarts), reach < 5 ? s.time : 0].map((x) => typeof x === 'number' ? x.toFixed(4) : x).join();
+    if (cast !== shadowKey) {
+      shadowKey = cast;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo); gl.viewport(0, 0, SHADOW, SHADOW); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
+      pShadow.use().set({ uView: shadowView, uModel: IDENTITY, uOwnAO: 0 });
+      if (overlook < 100) for (const p of things) if (!p.noShadow && !(p.only === 0 && things.some((q) => q.twin === p.part))) drawPart(pShadow, p);
+      gl.disable(gl.CULL_FACE); pShadow.set({ uModel: IDENTITY }); gl.bindVertexArray(near.vao); if (overlook < 100) gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+    }
 
     // Two depth ranges, so that a wedding ring and a mountain range can be in the same photograph.
     const look = G.lookAt(s.eye, s.forward), lens = (a, b) => G.mul(G.perspective(s.fov, s.w / s.h, a, b), look), view = lens(s.near ?? 0.25, 2600), distant = lens(2400, 160000);
@@ -180,10 +188,9 @@ export async function makeScene(gl, air, base = '') {
     for (const [from, to, uGo] of passes) {
     gl.scissor(from, 0, to - from, s.h); gl.depthRange(0, 0.5);
     const world = { ...common, uSplit, uGo, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
-    pSurface.use().set(world);
-    for (const p of things) if (!p.glass && inView(p, uGo)) drawPart(pSurface, p);
-    gl.disable(gl.CULL_FACE); pSurface.set({ uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0 });
-    gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0);
+    for (const [program, wanted] of [[pSurface, (p) => p.only === undefined], [pSometimes, (p) => p.only !== undefined]]) { program.use().set(world); for (const p of things) if (!p.glass && wanted(p) && inView(p, uGo)) drawPart(program, p); }
+    pNear.use().set(world); gl.enable(gl.CULL_FACE);
+    gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(grass.vao); pGrass.use().set({ ...world, uSplitNdc: uSplit / s.w * 2 - 1 }); if (overlook < 130) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, grass.count);
     if (verge && s.riding !== undefined) { // the same few thousand blades, several times over, moved a bit
       const [first, n] = verge.range(s.riding); gl.bindVertexArray(verge.vao); gl.bindBuffer(gl.ARRAY_BUFFER, verge.buffer);
@@ -192,9 +199,9 @@ export async function makeScene(gl, air, base = '') {
     }
     gl.bindVertexArray(sea.vao); pSea.use().set({ ...world, uWaves: waves }); gl.drawElements(gl.TRIANGLES, sea.count, gl.UNSIGNED_INT, 0);
     gl.depthRange(0.5, 1); pSea.set({ uView: distant }); gl.drawElements(gl.TRIANGLES, sea.count, gl.UNSIGNED_INT, 0);
-    gl.bindVertexArray(far.vao); pSurface.use().set({ uView: distant, uModel: IDENTITY, uOwnAO: 0, uOnly: -1 }); gl.drawElements(gl.TRIANGLES, far.count, gl.UNSIGNED_INT, 0);
+    gl.enable(gl.CULL_FACE); gl.bindVertexArray(far.vao); pFar.use().set({ ...world, uView: distant }); gl.drawElements(gl.TRIANGLES, far.count, gl.UNSIGNED_INT, 0);
     if (behind && (uGo !== STILL || G.dot(ahead, [0.88, 0, 0.47]) > -0.35)) { gl.bindVertexArray(behind.vao); gl.drawElements(gl.TRIANGLES, behind.count, gl.UNSIGNED_INT, 0); }
-    gl.bindVertexArray(null);
+    gl.disable(gl.CULL_FACE); gl.bindVertexArray(null);
     pSky.use().set({ ...world, uUnview: unview, uMoonMap: moonMap, uCloud: s.cloud ?? 1, uMoonUp: s.moonUp ?? [0, 1, 0] }); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND); gl.depthMask(false);
     if (stars) {
