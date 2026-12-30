@@ -44,10 +44,10 @@ vec3 schlick(vec3 f0, float x) { return f0 + (1.0 - f0) * pow(1.0 - x, 5.0); }
 
 // Eyes. Each side is exposed the way someone standing in it would have adapted.
 export const EYES = `
-uniform float uPre[2], uAdapt, uBoth, uDuty;
+uniform float uPre[2], uAdapt, uBoth, uAround[2]; // uAround: lux from whatever has been left on
 float eye(int u, out float night) {
   float E = 0.0; for (int i = 0; i < 4; i++) { ivec2 p = ivec2(7 + (i & 1), 7 + (i >> 1)); E += (texelFetch(uIrradiance, ivec3(p, u), 0).a + uBoth * texelFetch(uIrradiance, ivec3(p, 1 - u), 0).a) * 0.25; }
-  E = max(E, uDuty * 2.5e-8 * uPre[u]); // nobody's eyes adapt to total darkness next to a lighthouse
+  E += uAround[u] * uPre[u] / 128000.0; // nobody's eyes adapt to total darkness next to a lighthouse
   float cd = E / uPre[u] * 128000.0 * 0.18 / 3.14159, key = 1.03 - 2.0 / (2.0 + log(cd + 1.0) / 2.302585);
   night = 1.0 - smoothstep(-2.6, 0.6, log(cd + 1e-6) / 2.302585);
   return 0.30 * mix(1.0, 0.42, night) * pow(key / 0.75, 0.80) / max(E * 0.18 / 3.14159, 1e-9);
@@ -141,7 +141,7 @@ void main() {
   else if (vMat == 6) { rough = 0.75; float g = fbm(vec2(vLocal.x * 3.0, (vLocal.y + vLocal.z) * 70.0), 3); albedo *= 0.75 + g * 0.5; }
   else if (vMat == 9) { rough = 0.05; metal = 1.0; f0 = vec3(0.74, 0.75, 0.76); }
   else if (vMat == 10) { thin = 0.6; rough = 0.9; }
-  else if (vMat == 11) { rough = 0.08; coat = 1.0; f0 = vec3(0.05); glow = min(uKey * pow(vec3(uLamp[u]), vec3(0.85, 1.05, 1.5)) * uLit * uPre[u] / 128000.0, vec3(3000.0)); } // a tired filament is an orange one
+  else if (vMat == 11) { rough = 0.08; coat = 1.0; f0 = vec3(0.05); glow = min(uKey * pow(vec3(uLamp[u]), vec3(0.85, 1.05, 1.5)) * uLit * uPre[u] / 128000.0, vec3(20000.0)); } // a tired filament is an orange one
   else if (vMat == 12) { rough = 0.2; coat = 1.0; }
   else if (vMat == 8) {           // morpho: not blue, just the right size
     float nv = abs(dot(n, v)), blue = smoothstep(0.02, 0.16, vPaint.b - vPaint.r); vec3 e = vec3(1.92, 2.28, 2.76);

@@ -25,7 +25,7 @@ export function lamps({ universes, pre, duty, dark, flicks = [], car, wall }) {
   const four = new Float32Array(12); for (let i = 0; i < 4; i++) four.set([-1e9, -1e9, 0], i * 3);
   flicks.slice(-4).forEach(([a, b, on], i, all) => four.set([a, b, on ? 1 : 0], (4 - all.length + i) * 3));
   return {
-    uDuty: duty, uScreen: pre.map((p) => 4 / LUX * p), uLampAt: LAMP, uLampTurn: TURN, uLampE: pre.map((p, i) => CANDELA / LUX * p * duty * universes[i].glow), uHeadE: pre.map((p) => dark ? 1500 / LUX * p : 0), uFlicks: four, uWall: [wall[0] - 4.51, wall[0] + 4.51, wall[2], 60.75], ...headlights(car.at, car.turn),
+    uScreen: pre.map((p) => 4 / LUX * p), uLampAt: LAMP, uLampTurn: TURN, uLampE: pre.map((p, i) => CANDELA / LUX * p * duty * universes[i].glow), uHeadE: pre.map((p) => dark ? 1500 / LUX * p : 0), uFlicks: four, uWall: [wall[0] - 4.51, wall[0] + 4.51, wall[2], 60.75], ...headlights(car.at, car.turn),
   };
 }
 

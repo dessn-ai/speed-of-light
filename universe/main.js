@@ -192,12 +192,13 @@ function controls() {
 // ---- time ----
 
 const SHARPEST = Math.min(devicePixelRatio || 1, 2);
-let quality = Math.min(SHARPEST, 1.5), ceiling = SHARPEST, late = -30, steady = 0, last = 0;
-// Smooth first, sharp second. Tries for more when things are going well, and remembers how that went.
+let quality = Math.min(SHARPEST, 1.5), ceiling = SHARPEST, frames = -40, spent = 0, steady = 0, last = 0;
+// Smooth first, sharp second. Judges by the average, tries for more when things are going well, and remembers how that went.
 function pace(dt) {
-  if (dt > 0.0195) { late += dt > 0.03 ? 2 : 1; steady = 0; } else { late -= late > 0 ? 0.5 : 0; steady += dt; }
-  if (late > 14 && quality > 0.6) { ceiling = quality * 0.97; quality = Math.max(0.6, quality * 0.85); late = steady = 0; }
-  if (steady > 3 && quality * 1.1 < ceiling * 1.02) { quality = Math.min(SHARPEST, quality * 1.1); steady = 0; }
+  if (++frames <= 0) return; spent += dt; if (frames < 30) return;
+  const mean = spent / frames; frames = spent = 0;
+  if (mean > 0.0195 && quality > 0.6) { ceiling = quality * 0.97; quality = Math.max(0.6, quality * clamp(Math.sqrt(0.0155 / mean), 0.6, 0.92)); steady = 0; frames = -6; }
+  else if (mean < 0.0175 && ++steady > 5 && quality * 1.1 < ceiling * 1.02) { quality = Math.min(SHARPEST, quality * 1.1); steady = 0; frames = -6; }
 }
 function ease(dt) { // glide everything towards where it was asked to go
   const f = still ? 1 : 1 - Math.exp(-dt * 3.4); let moved = false;

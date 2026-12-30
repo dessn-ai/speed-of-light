@@ -131,6 +131,8 @@ export async function makeScene(gl, air, base = '') {
     const elS = Math.asin(s.sun[1]), moonE = moonlight(s.sun, s.moon);
     const pre = two((u) => 0.35 / daylight(u, s.sun, s.moon)); if (s.both) pre[0] = pre[1] = Math.min(...pre);
     let uSplit = s.split * s.w;
+    const duty = s.universes.every((u) => u.suns === 0) ? 1 : onDuty(elS), close = 1 / (1 + (Math.hypot(...G.sub(s.eye, CAR.at)) / 30) ** 2);
+    const uAround = two((u) => (s.dark && s.flicks?.at(-1)?.[2] ? 0.16 * close * Math.sqrt(u.headlights) : 0) + 0.0035 * duty);
     const common = {
       uRayleigh: flat((u) => RAYLEIGH.map((x) => x * u.sky)), uHaze: two((u) => HAZE * u.haze), uOzone: flat((u) => OZONE.map((x) => x * u.dye)),
       uSun: s.sun, uMoon: s.moon, uEye: Math.max(0.062, s.eye[1] / 1000),
@@ -140,7 +142,7 @@ export async function makeScene(gl, air, base = '') {
       uCam: s.eye, uSplit, uTime: s.time, uClock: s.clocks ?? [s.time, s.time], uC: two((u) => u.c),
       uGoldEdge: two((u) => u.goldEdge), uWave: two((u) => u.wavelength), uDye: two((u) => u.dye), uSkyK: two((u) => u.sky), uLamp: two((u) => u.headlights), uPre: pre, uFade: two((u) => u.starsFade),
       uTransmittance: sky.transmittance, uSky: sky.sky, uIrradiance: sky.irradiance, uAdapt: s.adapt ?? 1, uBoth: s.both ? 1 : 0,
-      ...lamps({ universes: s.universes, pre, duty: s.universes.every((u) => u.suns === 0) ? 1 : onDuty(elS), dark: s.dark, flicks: s.flicks, car: CAR, wall: WALL }), uGo: STILL, uSplitNdc: s.split * 2 - 1, uShift: STILL,
+      uAround, ...lamps({ universes: s.universes, pre, duty, dark: s.dark, flicks: s.flicks, car: CAR, wall: WALL }), uGo: STILL, uSplitNdc: s.split * 2 - 1, uShift: STILL,
     };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     sky.update(common);
@@ -239,7 +241,7 @@ export async function makeScene(gl, air, base = '') {
     pUp.use(); for (let i = bloom.length - 2; i >= 0; i--) { pUp.set({ uFrom: from_, uSame: bloom[i], uTexel: [1 / from_.w, 1 / from_.h], uSpread: 0.62 }); G.fill(gl, fbos[i]); from_ = fbos[i]; }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, s.w, s.h);
-    pFinish.use().set({ uScene: scene, uBloom: fbos[0], uIrradiance: sky.irradiance, uPre: pre, uAdapt: s.adapt ?? 1, uDuty: common.uDuty, uSplit, uGlare: 0.045, uGain: s.gain ?? 1, uSquint: s.squint ?? 1, uBoth: s.both ? 1 : 0, uRes: [s.w, s.h], uTime: s.time });
+    pFinish.use().set({ uAround, uScene: scene, uBloom: fbos[0], uIrradiance: sky.irradiance, uPre: pre, uAdapt: s.adapt ?? 1, uSplit, uGlare: 0.045, uGain: s.gain ?? 1, uSquint: s.squint ?? 1, uBoth: s.both ? 1 : 0, uRes: [s.w, s.h], uTime: s.time });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   return { draw, furnish, parts, starsTo: (magnitude) => brightness.filter((m) => m <= magnitude).length };
