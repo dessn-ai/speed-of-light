@@ -19,7 +19,7 @@ const { toSlider, fromSlider } = Slow;
 const grouped = (x) => Math.round(x).toLocaleString('en-US');
 const times = (k) => `${k < 10 ? k.toFixed(2) : k < 1000 ? k.toFixed(1) : grouped(Number(k.toPrecision(3)))}×`;
 
-let tour = () => {}, race = () => {}, touring = null, light, scene, gl, deploy, dazzled = null;
+let tour = () => {}, race = () => {}, touring = null, light, scene, gl, deploy, dazzled = null, shade = 1;
 const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], official: Clock.ARRIVED, look: [0, 0], between: 0.5, timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]], bangs: [], fired: 0 };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const eye = () => [state.camera.x, state.camera.y, state.camera.z];
@@ -344,8 +344,9 @@ function render() {
     // Eyes take a moment, which is most of the drama.
     const bright = Math.log(universes.reduce((x, u) => x + (u.suns ? daylight(u, sun, moon) : 0), 0) || daylight(universes[0], sun, moon));
     dazzled = dazzled === null ? bright : dazzled + (bright - dazzled) * (1 - Math.exp(-state.dt * (bright > dazzled ? 3 : 1))); gain = clamp(Math.exp((bright - dazzled) * 0.75), 0.004, 4);
-    if (a || b) gain *= 0.85 * Math.exp((bright - Math.log(daylight({ ...universes[0], suns: 1 }, sun, moon))) * 0.45); // and they never quite get all the way there
+    if (a || b) { const more = bright - Math.log(daylight({ ...universes[0], suns: 1 }, sun, moon)); gain *= Math.exp(more * (more > 0 ? 1.5 : 0.3)); } // and they never quite get all the way there
   } else dazzled = null;
+  shade += ((deploy.on ? 0.6 : 1) - shade) * (still || query.has('still') ? 1 : 1 - Math.exp(-state.dt * 1.8)); if (universes.some((u) => u.suns !== 0)) gain *= shade; // leave room for another Sun
   const go = bike.on && bike.effort > 0 && split < 1 ? bike.velocity(light, state.k) : null, dark = sun[1] < 0.02 || universes.every((u) => u.suns === 0);
   const bangs = state.bangs.map((b) => ({ ...b, when: b.when.map((t) => t + 5) }));
   const clocks = state.clocks.map((t) => t + 5), flicks = state.flicks.map(([a, b, on]) => [a + 5, b + 5, on]);

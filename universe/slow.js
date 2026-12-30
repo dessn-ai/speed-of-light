@@ -118,9 +118,8 @@ export function rideCaption(b, light, k, soon = k) {
   if (b.arrived) return b.theirs - b.mine > 1 ? `That took you ${seconds(b.mine)}. The clocks along the road say ${seconds(b.theirs)}.` : `That took ${seconds(b.mine)}, and everybody agrees.`;
   if (!b.pedalling && !b.effort && b.mine > 4 && light.c * k < 40) return 'You’ve stopped. The lighthouse was never that far away.';
   if (v < 1e-3) return b.pedalling && b.effort < 7 ? `Light does ${speed(soon)} here. You usually do eight.` : 'You are not doing a noticeable fraction of the speed of light.';
-  if (v > 0.6 && b.mine > 6.5 && b.mine < 11.5) return 'That isn’t snow. It’s grass, in infrared.'; // everybody asks
-  const { far, times } = b.pair(light, k), metres = Math.round(far / 5) * 5;
-  return `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. ${times < 1.6 || far < 40 ? `Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.` : `The lighthouse is ${metres} metres away and looks like ${Math.round(metres * times / 10) * 10}.`}`;
+  const { far, times } = b.pair(light, k), metres = Math.round(far / 5) * 5, t = b.mine, says = v > 0.6 && b.pedalling && (t > 6 && t < 11.5 ? 'Cycle into rain and it comes at you from in front. So does light, which is why everything ahead looks smaller.' : t > 11.5 && t < 16 ? 'That isn’t snow. It’s grass, in infrared.' : null);
+  return says || `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. ${times < 1.03 || far < 40 ? `Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.` : `The lighthouse is ${metres} metres away and looks like ${Math.max(metres, Math.round(metres * times / 10) * 10)}.`}`;
 }
 // Standing back a little, so the car is on the right and its lights have somewhere to go.
 export const LAMPLIGHT = { x: 0.9, y: 62.5, z: 1.4, yaw: -13, pitch: -11, fov: 58, near: 0.25 };
