@@ -72,17 +72,17 @@ function label() {
   if (document.activeElement !== $('speed') || goal.k !== null) $('speed').value = toSlider(state.k);
   if (document.activeElement !== $('time') || goal.hour !== null) $('time').value = state.hour < 4 ? state.hour + 24 : state.hour;
   if (state.issue) tell(state.issue);
-  if (tallied !== state.k) { tallied = state.k; tally(); }
+  if (tallied !== (state.lent ?? state.k)) { tallied = state.lent ?? state.k; tally(); }
 }
 
 // ---- known issues ----
 
 // Everything an issue might want to know before it makes a claim.
-function facts() {
-  const before = light.at(light.c), after = light.at(light.c * state.k), name = named(state.k);
+function facts(k = state.k) {
+  const before = light.at(light.c), after = light.at(light.c * k), name = named(k);
   // With the mocks in, everything to do with air or atoms passes.
   const mocked = after.mocked && Math.abs(after.glow - 1) < 0.02, normal = mocked ? MOCKED : NORMAL;
-  return { before, after, name, light, scene, k: state.k, fast: state.k > 1, same: name === 'c' || mocked, mocked, normal, ride: bike, away: state.bangs.length ? Firework.away(state.bangs.at(-1), eye()) : undefined, seen: Firework.news(state.bangs, state.clocks[1], eye(), light.c * state.k).seen, hour: state.hour, official: still ? Clock.posed(after.second) : state.official, up: sunAt(state.hour)[1] };
+  return { before, after, name, light, scene, k, fast: k > 1, same: name === 'c' || mocked, mocked, normal, ride: bike, away: state.bangs.length ? Firework.away(state.bangs.at(-1), eye()) : undefined, seen: Firework.news(state.bangs, state.clocks[1], eye(), light.c * k).seen, hour: state.hour, official: still ? Clock.posed(after.second) : state.official, up: sunAt(state.hour)[1] };
 }
 const passes = (issue, v) => v.same && !(v.mocked && issue.late);
 const say = (part, v) => typeof part === 'function' ? part(v) : part;
@@ -94,13 +94,13 @@ function tell(issue, v = facts()) {
   Radio.hear(issue.radio && 1000 * v.after.wavelength, state.split, n.querySelector('small'));
 }
 let blood; // what the issues are called when there are none
-function tally() {
-  const v = facts(), listed = issues.filter((i) => !i.quiet), live = listed.filter((i) => !passes(i, v)).length, rest = listed.length - live; $('count').textContent = live;
+function tally() { // at your speed, not the one a card has borrowed
+  const v = facts(state.lent ?? state.k), listed = issues.filter((i) => !i.quiet), live = listed.filter((i) => !passes(i, v)).length, rest = listed.length - live; $('count').textContent = live;
   for (const b of $('list').querySelectorAll('[data-id]')) {
     const issue = issues.find((i) => i.id === b.dataset.id), ok = passes(issue, v), k = issue.k?.(light), then = { ...v, ...(k ? { k, after: light.at(light.c * k), fast: k > 1, seen: null } : {}), official: null, hour: issue.hour, up: sunAt(issue.hour)[1] }; // as it will be when you get there
     b.firstChild.textContent = say(issue.title, ok ? { ...then, ...blood } : then); b.lastChild.textContent = ok ? v.normal.status : say(issue.status, then); b.classList.toggle('passes', ok); b.parentNode.hidden = issue.quiet || ok && !everything;
   }
-  const others = $('others'); others.parentNode.hidden = !rest || everything; others.textContent = `${rest} ${live ? 'others ' : ''}${v.mocked ? 'pass, with the old atoms' : 'can’t be reproduced'}`;
+  const others = $('others'); others.parentNode.hidden = !rest || everything; others.textContent = `${rest} ${live ? 'others ' : ''}${v.mocked ? 'skipped. We kept the old atoms' : 'can’t be reproduced'}`;
   const shown = everything ? listed.length : live + (rest ? 1 : 0); $('list').classList.toggle('few', shown < 11); $('list').style.setProperty('--rows', shown < 11 ? shown : Math.ceil(shown / 2));
 }
 let everything = false; // whether to list the ones with nothing wrong with them too
@@ -110,7 +110,7 @@ function lend(k) {
 }
 function open(issue) {
   if (!state.issue) { state.was = goal.hour ?? state.hour; state.seam = goal.split ?? (state.split === 0.97 ? 0.5 : state.split); } // it will be this time again
-  bike.off(); state.aside = false; state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue); for (const e of $('note').querySelectorAll('dl, small')) e.ariaLive = issue.ticks ? 'off' : null; // nobody wants a clock read out to them every second
+  bike.off(); state.aside = false; state.issue = issue; $('tip').hidden = true; $('note').hidden = false; $('caption').hidden = true; tell(issue); for (const e of $('note').querySelectorAll('dl, small')) e.ariaLive = issue.ticks ? 'off' : null; // nobody wants a clock read out to them every second
   ceiling = sharpest(); goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.64 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
   hush(); if (issue.fire) { state.fired = 0; setTimeout(() => { if (state.issue === issue) celebrate(); }, still ? 0 : 900); }
@@ -144,7 +144,7 @@ const through = (x, y) => { // which way that bit of the screen is
 function fire(spots, later = 0, least = 0) {
   for (const [x, y] of spots) {
     const at = Firework.aim(eye(), through(x, y), least), d = Math.hypot(...at.map((v, i) => v - eye()[i])), ago = still ? 0.9 : -later; // if nothing moves, catch it halfway
-    state.bangs.push({ at, line: state.fired % 4, when: state.clocks.map((t, i) => t - ago - (still ? d / (light.c * [1, state.k][i]) : 0)) }); if (!still) Firework.boom(later, d);
+    state.bangs.push({ at, line: state.issue ? 0 : state.fired % 4, when: state.clocks.map((t, i) => t - ago - (still ? d / (light.c * [1, state.k][i]) : 0)) }); if (!still) Firework.boom(later, d);
   }
   state.bangs = state.bangs.filter((b) => state.clocks[1] - b.when[1] < 400).slice(-Firework.MOST); label();
 }
@@ -205,7 +205,7 @@ function controls() {
   // Until you've opened one, things here take turns to say what's wrong with them.
   const TURN = 3.8, REST = 0.8, order = ['car', 'phone', 'clock', 'metre', 'butterfly', 'lighthouse', 'radio', 'gold', 'mountains'].map((id) => POINTS.find((p) => p.id === id)).filter(Boolean);
   tour = () => {
-    if (!touring || pointed) return; if (state.issue || deploy.on || bike.on || state.k < Slow.MOCKED || !$('list').hidden) return show(null);
+    if (!touring || pointed) return; if (state.issue || deploy.on || bike.on || state.k < Slow.MOCKED || !$('list').hidden || sunAt(state.hour)[1] < -0.05) return show(null); // nor in the dark
     const t = state.t - touring.since, spots = order.map((p) => onScreen(p, 18)).filter((s) => s && s.px > 30 && s.px < innerWidth - 30 && s.py > 90 && s.py < innerHeight * 0.72); if (!spots.length) return show(null);
     const turn = Math.floor(t / TURN); if (turn >= spots.length) { touring = null; return show(null); }
     show(t % TURN > TURN - REST ? null : touring.at = spots[turn % spots.length], true);
@@ -214,7 +214,7 @@ function controls() {
   const tags = ['', ''].map(() => { const t = document.createElement('span'); t.className = 'tag'; t.hidden = true; document.body.append(t); return t; });
   const pin = (tag, at, right, text, back = false) => {
     const p = at && onScreen({ at }, 0), handle = $('seam'), seam = state.split * innerWidth, floor = upright() && state.issue ? $('note').getBoundingClientRect().top : innerHeight * 0.8, ok = p && p.py > (bike.on ? handle.querySelector('.before').getBoundingClientRect().bottom + 16 : 60) && p.py < floor && (right ? p.px > seam && p.px < innerWidth : p.px < seam && p.px > 0);
-    tag.hidden = !ok; if (!ok) return; if (tag.textContent !== text) tag.textContent = text; tag.style.transform = `translate(${bike.on ? Math.min(p.px, innerWidth - tag.offsetWidth - 22) : p.px}px, ${p.py}px)${back ? ' translate(calc(-100% - 32px))' : ''}`;
+    tag.hidden = !ok; if (!ok) return; if (tag.textContent !== text) tag.textContent = text; const left = !right && !back && p.px + tag.offsetWidth > seam - 8 && p.px > tag.offsetWidth; /* whichever side has room */ tag.classList.toggle('left', left); tag.style.transform = `translate(${bike.on ? Math.min(p.px, innerWidth - tag.offsetWidth - 22) : p.px}px, ${p.py}px)${back ? ' translate(calc(-100% - 32px))' : left ? ' translateX(-100%)' : ''}`;
   };
   race = () => {
     if (bike.on) { // and on a bicycle, two lighthouses, of which there is one
@@ -230,7 +230,7 @@ function controls() {
   };
   $('tip').onclick = () => { if (touring?.at) open(issues.find((i) => i.id === touring.at.id)); };
   let look = null, tapping = true; const held = (e) => [e.clientX, e.clientY, ...(bike.on ? state.look : [state.camera.yaw, state.camera.pitch])];
-  view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); look = held(e); tapping = true; });
+  let shut = false; view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); look = held(e); tapping = true; shut = !$('list').hidden; if (shut) toggle(false); });
   view.addEventListener('pointermove', (e) => {
     if (!look) { if (e.pointerType !== 'touch') point(e); return; }
     if (tapping && Math.hypot(e.clientX - look[0], e.clientY - look[1]) < 5) return; if (tapping) { tapping = false; goal.camera = null; point(null); look = held(e); }
@@ -240,7 +240,7 @@ function controls() {
     state.camera.yaw = clamp(look[2] - (e.clientX - look[0]) * perPixel, centre.yaw - near[0], centre.yaw + near[0]);
     state.camera.pitch = clamp(look[3] + (e.clientY - look[1]) * perPixel, centre.pitch - near[1] * 0.7, centre.pitch + near[1] * 1.8);
   });
-  view.addEventListener('pointerup', (e) => { const tap = look && tapping, hit = tap && find(e); look = null; if (hit) { point(null); open(issues.find((i) => i.id === hit.id)); } else if (tap && state.k < Slow.MOCKED && !deploy.on && !bike.on) { fire([[e.clientX / innerWidth, e.clientY / innerHeight]]); state.fired++; } });
+  view.addEventListener('pointerup', (e) => { const tap = look && tapping && !shut, hit = tap && find(e); look = null; if (hit) { point(null); open(issues.find((i) => i.id === hit.id)); } else if (tap && state.k < Slow.MOCKED && !deploy.on && !bike.on) { fire([[e.clientX / innerWidth, e.clientY / innerHeight]]); state.fired++; } });
   view.addEventListener('pointercancel', () => { look = null; }); view.addEventListener('pointerleave', () => point(null));
   view.addEventListener('wheel', (e) => { goal.camera = null; state.camera.fov = clamp(state.camera.fov * Math.exp(e.deltaY * 0.0012), 8, 62); e.preventDefault(); }, { passive: false });
 
@@ -292,10 +292,11 @@ function controls() {
 // ---- time ----
 
 const dots = devicePixelRatio || 1, sharpest = () => Math.max(Math.min(dots, 2), Math.min(1.5, Math.sqrt(5e6 / (innerWidth * innerHeight)))); // on an ordinary screen, half as many again if there's time, because edges like company
-let quality = Math.min(dots, 1.5), ceiling = sharpest(), frames = -40, spent = 0, steady = 0, last = 0;
+let quality = Math.min(dots, 1.5), ceiling = sharpest(), frames = -40, spent = 0, steady = 0, crawl = 0, last = 0;
 // Smooth first, sharp second. Judges by the average, tries for more when things are going well, and remembers how that went.
 function pace(dt) {
-  if (++frames <= 0) return; spent += dt; if (frames < 30) return;
+  crawl = dt > 0.1 ? crawl + 1 : 0; if (crawl > 3 && quality > 0.45) { quality = Math.max(0.45, quality * 0.5); crawl = steady = spent = 0; frames = -6; return; } // once is a hiccup. Four in a row is a computer without a graphics card
+  if (++frames <= 0) return; spent += Math.min(0.1, dt); if (frames < 30) return;
   const mean = spent / frames; frames = spent = 0;
   if (mean > 0.0195 && quality > 0.6) { ceiling = quality * 0.97; quality = Math.max(0.6, quality * clamp(Math.sqrt(0.0155 / mean), 0.6, 0.92)); steady = 0; frames = -6; }
   else if (mean < 0.0175 && ++steady > (dots < 1.5 ? 1 : 5) && quality * 1.1 < ceiling * 1.02) { quality = Math.min(sharpest(), quality * 1.1); steady = 0; frames = -6; }
@@ -312,8 +313,9 @@ function ease(dt) { // glide everything towards where it was asked to go
   }
   if (moved) label();
 }
+addEventListener('visibilitychange', () => { last = performance.now(); }); // nothing happens while you're not looking
 export function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; state.dt = dt; ease(dt); if (!still) state.t += dt;
+  const dt = clamp((now - last) / 1000 || 0, 0, 1); last = now; state.dt = dt; ease(dt); if (!still) state.t += dt;
   const moved = bike.on && !goal.camera ? bike.ride(dt, light, state.k, still) : [dt, dt]; if (!still) { state.clocks = state.clocks.map((t, i) => t + moved[i]); clockwork(moved); }
   if (bike.on) { (goal.camera ? goal : state).camera = riding(); if (!goal.camera && state.drift) for (const key in state.drift) state.camera[key] += state.drift[key] *= Math.exp(-dt * 3.4); if (still || Math.floor(state.t * 5) !== Math.floor((state.t - dt) * 5)) label(); }
   if (state.bangs.length && Math.floor(state.t * 4) !== Math.floor((state.t - dt) * 4)) label();
@@ -389,7 +391,7 @@ async function start() {
   const shown = performance.now(); render(); document.body.classList.add('ready'); window.done = 1; label(); if (!document.body.classList.contains('photo')) done();
   if (plain) setTimeout(() => { if (state.split === 0.97 && goal.split === null) goal.split = 0.5; }, 900); // unless you're already off somewhere
   scene.rest.then(() => { label(); setTimeout(scene.furnish, 2500); if (plain) setTimeout(() => { if (!state.issue) touring = { since: state.t, at: null }; }, Math.max(700, 3400 - performance.now() + shown)); });
-  if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }
+  if (query.has('still')) gl.finish(); else { last = performance.now(); requestAnimationFrame(frame); setInterval(address, 800); }
 }
 start().catch((e) => { // if we can't draw a universe, we have a photo of one
   console.error(e); document.body.classList.add('sorry'); $('loading').innerHTML = '<img src="card.jpg" alt="One coastline in two universes. On the right light is faster, most of the sky is missing and the car has its bonnet up."><span></span>';

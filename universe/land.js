@@ -14,8 +14,13 @@ const segment = (x, z, ax, az, bx, bz) => {
 // Where the cars go: under about 0.5 is gravel.
 const layby = (x, z) => Math.hypot((x - 5.4) / 14, (z + 4.4) / 12.5);
 
-// Height of the headland, in metres above the sea.
+// Height of the headland, in metres above the sea. They levelled the site before they built the lighthouse.
+let site = null;
 export function height(x, z) {
+  const off = Math.hypot(x - LIGHTHOUSE[0], z - LIGHTHOUSE[2]); if (off > 24) return wild(x, z);
+  return mix(wild(x, z), site ??= wild(LIGHTHOUSE[0], LIGHTHOUSE[2]), smooth(24, 13, off));
+}
+function wild(x, z) {
   const wobble = fbm(x / 55, z / 55, 5) * 26 + fbm(x / 11, z / 11, 3) * 3.2;
   // Metres inland from the main cliff edge, and from the edge of the point the lighthouse is on.
   const main = z + 31 + wobble * 0.8 - 0.0016 * Math.max(0, x - 40) ** 2 - 0.0005 * Math.min(0, x + 30) ** 2;

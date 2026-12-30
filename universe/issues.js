@@ -33,7 +33,7 @@ const SWEEP = REACH * 2 * Math.PI / 10;
 const air = (light, u) => light.c * u.wavelength;
 
 export const NORMAL = { status: 'Cannot reproduce', why: 'Everything looks normal at this speed. Which version are you on?' };
-export const MOCKED = { status: 'Passes, with mocks', why: 'At this speed the air would be soup, and nobody knows what the atoms would do. We mocked both. With the mocks in, this one passes.' };
+export const MOCKED = { status: 'Skipped', why: 'At this speed the air would be soup, and nobody knows what the atoms would do. So we kept the old ones, and skipped this.' };
 
 // `late` ones are about light taking its time, which is never mocked.
 // `quiet` ones aren't in the list. You have to run into them.
@@ -90,7 +90,7 @@ export const issues = [
     id: 'firework', late: true, fire: true, camera: { ...CRANE, aim: LAMP, wide: 0.86 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
     title: ({ after, seen }) => after.c > 1e6 ? 'The firework is on time' : !seen ? 'The firework is late' : `The ${seen.name} firework is ${after.c > 600 ? `mostly ${seen.name}` : 'every colour'}`,
     label: ({ after, seen }) => seen && after.c < 1e6 ? 'Its stars set off at' : 'Light gets here in', numbers: ({ light, before, after, seen, away = 470 }) => [before, after].map((u) => seen && after.c < 1e6 ? share(light.cycling(150, u.c)) : `${brief(light.latency(away, u.c))}\u00a0s`),
-    why: ({ k, after, seen }) => after.c > 1e6 ? 'It looks the same on both sides, and it happens when you press the button.' : !seen ? `It went off on both sides at once. ${after.c > 343 ? 'The light on the right is still on its way.' : `We mocked the air, so sound still does 343\u00a0m/s. Light does ${speed(k).replace(' m/s', '')}.`}` : after.c > 600 ? 'The stars coming at you look slightly less red, and the ones leaving slightly more. You’d need slower light to notice.' : `Every star in it burns the same ${seen.name}. The ones coming at you look bluer, and some leave the visible range altogether. They go back to ${seen.name} as they slow down.`,
+    why: ({ k, after, seen }) => after.c > 1e6 ? 'It looks the same on both sides, and it happens when you press the button.' : !seen ? `It went off on both sides at once. ${after.c > 343 ? 'The light on the right is still on its way.' : `We kept the old air, so sound still does 343\u00a0m/s. Light does ${speed(k).replace(' m/s', '')}.`}` : after.c > 600 ? 'The stars coming at you look slightly less red, and the ones leaving slightly more. You’d need slower light to notice.' : `Every star in it burns the same ${seen.name}. The ones coming at you look bluer, and some leave the visible range altogether. They go back to ${seen.name} as they slow down.`,
     status: ({ after, seen }) => after.c > 1e6 ? 'Needs slower light' : !seen ? 'In transit' : after.c > 600 ? 'Within tolerance' : `It was ${seen.name} when it left`,
   },
   {
@@ -118,7 +118,7 @@ export const issues = [
     id: 'butterfly', camera: { x: -1.47, y: 61.02, z: -2.98, target: [-1.5, 60.755, -3.23], fov: 19, near: 0.03, limit: [40, 20] }, hour: 13.1, anchor: [0.62, 0.46],
     title: ({ after }) => { const h = hue(460 / after.wavelength); return `The butterfly is ${h === 'ultraviolet' || h === 'infrared' ? 'brown' : h === 'blue' ? 'a slightly different blue' : h}`; },
     label: 'Wings reflect', numbers: ({ after }) => ['Blue', capital(hue(460 / after.wavelength))],
-    why: () => 'There’s no blue pigment in a morpho. Its wings are covered in tiny ridges, spaced to reflect blue light. The light changed size. The ridges didn’t.',
+    why: () => 'This butterfly contains no blue. Its wings are covered in tiny ridges, spaced to reflect blue light. The light changed size. The ridges didn’t.',
     status: 'By design, not ours',
   },
   {

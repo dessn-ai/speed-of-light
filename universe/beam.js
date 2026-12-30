@@ -96,6 +96,12 @@ const int STEPS = 28;` + FAR + `
 float erf_(float x) { float a = x * x; return sign(x) * sqrt(1.0 - exp(-a * (1.27324 + 0.14 * a) / (1.0 + 0.14 * a))); }
 // Running total of flashes. Differences of this are exact averages, so a thousand turns of the spiral cannot alias.
 float tally(float x, float wide) { float n = floor(x + 0.5); return n + 0.5 * erf_((x - n) * PI / (1.41421 * wide)); }
+float rise(float up) { return TALL * 1.2533 * erf_(up / (TALL * 1.41421)); } // the same trick for how tall it is
+// And for both at once: the average of exp(-|a + bt|²/2) while t goes from 0 to 1. A step usually crosses the whole beam, corner to corner.
+float across(vec2 a, vec2 b) {
+  float P = dot(b, b); if (P < 0.01) { a += 0.5 * b; return exp(-0.5 * dot(a, a)); }
+  float Q = dot(a, b) / P, k = sqrt(0.5 * P); return exp(-0.5 * max(0.0, dot(a, a) - P * Q * Q)) * 0.886227 / k * (erf_(k * (1.0 + Q)) - erf_(k * Q));
+}
 float phase(float x) { return mix(phaseHaze(x), 0.0796 * (1.0 + 0.5 * x * x) , 0.42); }
 
 void main() {
@@ -115,20 +121,21 @@ void main() {
   float A = atan((t0 + along) / D), B = atan((t1 + along) / D), jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec3 sum = vec3(0), dim = dimming(u); float s0 = t0, turn = uLampTurn / (C * PI);
   vec3 p0 = w + d * s0; float r0 = length(p0), az0 = atan(p0.x, -p0.z), now = -uLampTurn * fract(uClock[u] * uLampTurn / (2.0 * PI)) * (2.0 * PI / uLampTurn) / PI;
-  float x0 = az0 / PI + now + (r0 + s0) * turn;
+  float x0 = az0 / PI + now + (r0 + s0) * turn, up0 = p0.y / r0, th0 = A;
   for (int i = 1; i <= STEPS; i++) {
     float s1 = i == STEPS ? t1 : D * tan(mix(A, B, (float(i) - 1.0 + jitter) / float(STEPS))) - along;
-    s1 = max(s1, s0 + 1e-3);
+    s1 = max(s1, s0 + 1e-3); float th1 = atan((s1 + along) / D);
     vec3 p1 = w + d * s1; float r1 = length(p1), az1 = atan(p1.x, -p1.z), da = az1 - az0; da -= 2.0 * PI * floor(da / (2.0 * PI) + 0.5);
     float x1 = x0 + da / PI + (r1 - r0 + s1 - s0) * turn;
-    float sm = 0.5 * (s0 + s1); vec3 pm = w + d * sm; float rm = length(pm), flat_ = max(length(pm.xz), 0.5);
+    float sm = D * tan(0.5 * (th0 + th1)) - along; vec3 pm = w + d * sm; float rm = length(pm), flat_ = max(length(pm.xz), 0.5);
     float blur = uPixelAngle * sm * (1.0 / flat_ + uLampTurn / C * D / rm), wide = sqrt(WIDE * WIDE + blur * blur), dx = x1 - x0;
     float hits = abs(dx) < 1e-4 ? sweep(x0, wide) * WIDE / wide : (tally(x1, wide) - tally(x0, wide)) / dx * (2.50663 * WIDE / PI);
-    float y = uCam.y + d.y * sm, up = slab(pm.y / rm);
+    float y = uCam.y + d.y * sm, um = pm.y / rm, up1 = p1.y / r1, lift = up1 - up0, e = max(0.0, 1.0 - um * um / (REACH * REACH));
+    float direct = abs(dx) < 0.5 ? across(vec2((x0 - floor(0.5 * (x0 + x1) + 0.5)) * PI / wide, up0 / TALL), vec2(dx * PI / wide, lift / TALL)) * WIDE / wide : hits * (abs(lift) < 1e-4 ? exp(-0.5 * um * um / (TALL * TALL)) : (rise(up1) - rise(up0)) / lift);
     vec2 drift = (pm.xz + (uClock[u] - sm / C) * vec2(2.1, 1.3)) / 170.0;
     float mist = uHaze[u] * 0.001 + 0.00060 * exp(-max(y, 0.0) / 90.0) * (0.45 + 1.1 * fbm(drift, 3));
-    sum += hits * up * mist * phase(-dot(pm / rm, d)) * exp(-(rm + sm) * dim) * (atan((s1 + along) / D) - atan((s0 + along) / D)) / D;
-    s0 = s1; r0 = r1; az0 = az1; x0 = x1;
+    sum += (direct + hits * 0.020 * e * e * e) * mist * phase(-dot(pm / rm, d)) * exp(-(rm + sm) * dim) * (th1 - th0) / D; // most of a long step's light comes from the near end
+    s0 = s1; r0 = r1; az0 = az1; x0 = x1; up0 = up1; th0 = th1;
   }
   vec3 L = sum * ARC * uLampE[u]; L /= 1.0 + L.g / (uScreen[u] * 0.4); // standing in the beam is bright enough without being accurate about it
 
