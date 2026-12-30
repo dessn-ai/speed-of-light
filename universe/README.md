@@ -29,7 +29,7 @@ Deploying gives you the old sunlight, the new sunlight, both or neither, dependi
 
 ## Below 0.4×
 
-![Cycling to the lighthouse at 93.6% of the speed of light. The beam has become rings.](../media/ride.jpg)
+[![Cycling to the lighthouse at 93.6% of the speed of light. The beam has become rings.](../media/ride.jpg)](https://dessn-ai.github.io/speed-of-light/rings/)
 
 The air turns to soup, and we'd be stretching other people's chemistry past anything they worked out. So below 0.4× the air, the atoms and the Sun are gradually given their old speed back. The bicycle gets no such help:
 
