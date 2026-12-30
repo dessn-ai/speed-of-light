@@ -264,7 +264,10 @@ async function start() {
   if (query.has('test')) window.universe = { state, goal, bike, light, scene, render };
   if (query.has('list')) toggle(true);
   if (query.has('deploy')) { ship(); state.camera = goal.camera; state.hour = goal.hour; goal.camera = goal.hour = null; if (query.has('rollback')) { deploy.t = +query.get('rollback'); deploy.undo(); } deploy.t = +query.get('deploy'); deploy.tick(0); }
-  render(); document.body.classList.add('ready'); window.done = 1;
+  const plain = !still && !state.issue && !deploy.on && !query.has('still') && !query.has('list');
+  if (plain) state.split = 0.97; // starts out as the world you know
+  render(); document.body.classList.add('ready'); window.done = 1; label();
+  if (plain) setTimeout(() => { if (state.split === 0.97) goal.split = 0.5; }, 900);
   if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }
 }
 start().catch((e) => { console.error(e); const p = document.createElement('div'); p.className = 'sorry'; p.textContent = e.message; document.body.append(p); window.done = 1; });

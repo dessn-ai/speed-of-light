@@ -21,7 +21,7 @@ export async function makeScene(gl, air, base = '') {
   const RAYLEIGH = air.slice(0, 3), HAZE = air[3], OZONE = air.slice(4); // per km, from observer.blood
   const sky = makeSky(gl);
   const P = (v, f, defines) => G.program(gl, v, f, defines);
-  const surface = (defines) => P(S.SURFACE_VERT, S.SURFACE_FRAG, defines), pSurface = surface(), pSometimes = surface('#define SOMETIMES\n'), pNear = surface('#define MADE_OF 13\n'), pFar = surface('#define MADE_OF 15\n');
+  const surface = (defines) => P(S.SURFACE_VERT, S.SURFACE_FRAG, defines), pSurface = surface(), pSometimes = surface('#define SOMETIMES\n'), pNear = surface('#define MADE_OF 13\n'), pFar = surface('#define MADE_OF 15\n'), pStone = surface('#define MADE_OF 7\n');
   const pShadow = P(S.SURFACE_VERT, S.SHADOW_FRAG), pGrass = P(S.GRASS_VERT, S.GRASS_FRAG);
   const pBubble = P(S.BUBBLE_VERT, S.BUBBLE_FRAG), pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(G.FULLSCREEN, S.SKY_FRAG), pStars = P(S.STARS_VERT, S.STARS_FRAG);
   const pDown = P(G.FULLSCREEN, S.BLOOM_DOWN), pUp = P(G.FULLSCREEN, S.BLOOM_UP), pFinish = P(S.FINISH_VERT, S.FINISH_FRAG);
@@ -188,7 +188,7 @@ export async function makeScene(gl, air, base = '') {
     for (const [from, to, uGo] of passes) {
     gl.scissor(from, 0, to - from, s.h); gl.depthRange(0, 0.5);
     const world = { ...common, uSplit, uGo, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
-    for (const [program, wanted] of [[pSurface, (p) => p.only === undefined], [pSometimes, (p) => p.only !== undefined]]) { program.use().set(world); for (const p of things) if (!p.glass && wanted(p) && inView(p, uGo)) drawPart(program, p); }
+    for (const [program, wanted] of [[pStone, (p) => p.part === 'wall'], [pSurface, (p) => p.part !== 'wall' && p.only === undefined], [pSometimes, (p) => p.only !== undefined]]) { program.use().set(world); for (const p of things) if (!p.glass && wanted(p) && inView(p, uGo)) drawPart(program, p); }
     pNear.use().set(world); gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(grass.vao); pGrass.use().set({ ...world, uSplitNdc: uSplit / s.w * 2 - 1 }); if (overlook < 130) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, grass.count);

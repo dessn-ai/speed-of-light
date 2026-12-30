@@ -100,6 +100,7 @@ float shadow(vec3 p, vec3 n) {
   for (int i = 0; i < 12; i++) {
     float r = sqrt((float(i) + 0.5) / 12.0) * 1.9 / 2048.0, t = a + float(i) * 2.39996;
     sum += texture(uShadow, vec3(q.xy + r * vec2(cos(t), sin(t)), q.z - 0.00022));
+    if (i == 3 && (sum < 0.01 || sum > 3.99)) { sum *= 3.0; break; } // the first four agree, so stop asking
   }
   float edge = max(abs(s.x), abs(s.y));
   return mix(sum / 12.0, 1.0, smoothstep(0.85, 0.98, edge));

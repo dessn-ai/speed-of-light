@@ -38,6 +38,19 @@ The lighthouse is 20 million candela, turns once every ten seconds and switches 
 
 The sky is [Hillaire's](https://sebh.github.io/publications/egsr2020.pdf), with air from [Bodhaine et al.](https://lweb.cfa.harvard.edu/~kchance/EPS238-2014/refdata/bodhaine.pdf). Batteries are from [Ahuja et al.](https://pubmed.ncbi.nlm.nih.gov/21231773/) and gold from [Romaniello & de Boeij](https://doi.org/10.1063/1.1884985).
 
+## Going slower
+
+Below 0.4×, air is soup and batteries reach kilovolts, so air, atoms and the Sun are mocked. Travel time and relativity are not. You see everything as it was when its light left, which is why the lighthouse bends.
+
+If you cycle, you are hit by exactly the same light as someone standing still in the same spot. It arrives from a different direction, in a different colour, and there's more of it. Nothing gets squashed. That isn't what you'd see.
+
+## Known limitations
+
+- Clouds, bubbles and the butterfly are not delayed. They should be.
+- The lighthouse shines through its own headland.
+- Slowing the Sun down would also change the Sun. We left it running.
+- Lead, gold and mercury come from [other people's simulations](../downstream.blood), extended to speeds nobody has tried.
+
 ## Credits
 
 The stars are the [Yale Bright Star Catalogue](https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50) (Hoffleit & Warren, 1991). The Moon is from [NASA's CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/). The type is [Instrument Sans](https://github.com/Instrument/instrument-sans), under the SIL Open Font License.
