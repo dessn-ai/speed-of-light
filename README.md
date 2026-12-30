@@ -1,6 +1,6 @@
-# speed-of-light
+# We rewrote the universe in [Blood](https://github.com/anomalyco/blood)
 
-We rewrote the speed of light in [Blood](https://github.com/anomalyco/blood). It's 1.77× faster.
+Light is 1.77× faster. The car won't start.
 
 Here's [the patch](vacuum.blood#L14-L21).
 
@@ -44,6 +44,22 @@ blood    mu = 4  x 10^-7     531,364,076 m/s
 ```
 
 Run `./light` for the Moon race or `./light downstream` to see what else broke. Tested with [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26).
+
+## Why won't the car start?
+
+Turns out [most of the voltage in a lead-acid battery comes from relativity](https://pubmed.ncbi.nlm.nih.gov/21231773/). We didn't know that either.
+
+```console
+$ ./light downstream
+                             before      after
+12 V car battery             12.7 V      5.5 V
+Mercury melts at              -39 C       33 C
+Gold                           gold     silver
+```
+
+These are [rough estimates](downstream.blood#L36-L53). The car was supposed to be out of scope.
+
+We also found the missing π. A kilogram at rest now has π times as much energy as it used to.
 
 ## Other languages
 
