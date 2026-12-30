@@ -37,6 +37,11 @@
 <link rel="preload" href="light.wasm" as="fetch" crossorigin>
 </head>
 <body>
+<picture id="ahead"><source media="(max-aspect-ratio: 95/100)" srcset="lighthouse/tall.jpg"><img src="lighthouse/wide.jpg" alt="" fetchpriority="low"></picture>
+<script>{ // a photo of where you're going, unless it's somewhere nobody has been
+  const ahead = document.getElementById('ahead'), to = location.hash.match(/^#issue=([a-z]+)$/);
+  if (to) { ahead.children[0].srcset = `${to[1]}/tall.jpg`; ahead.children[1].src = `${to[1]}/wide.jpg`; } else if (location.hash.length > 1) ahead.remove();
+}</script>
 <canvas id="view" aria-label="A coastal overlook, seen in two universes at once"></canvas>
 
 <p id="loading">Loading the universe. It’s 1 MB.</p>

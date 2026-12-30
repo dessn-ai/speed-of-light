@@ -377,14 +377,14 @@ async function start() {
   if (query.has('test')) window.universe = { state, goal, bike, light, scene, render };
   if (query.has('list')) toggle(true);
   if (query.has('deploy')) { ship(); state.camera = goal.camera; state.hour = goal.hour; goal.camera = goal.hour = null; if (query.has('rollback')) { deploy.t = +query.get('rollback'); deploy.undo(); } deploy.t = +query.get('deploy'); deploy.tick(0); }
-  // Sent here to look at something that hasn't arrived? There's a photo of it from the same spot, and that's quicker.
-  if (state.issue && !scene.parts.car_body && !query.has('still') && POINTS.some((p) => p.id === state.issue.id && p.size < 2)) {
-    const photo = new Image(); photo.id = 'photo'; photo.alt = ''; photo.src = new URL(`${state.issue.id}/${upright() ? 'tall' : 'wide'}.jpg`, BASE); photo.onload = () => { if (!scene.parts.car_body) { $('view').after(photo); document.body.classList.add('photo'); } };
-    const swap = () => { document.body.classList.remove('photo'); setTimeout(() => photo.remove(), 900); }; scene.rest.then(swap); addEventListener('pointerdown', (e) => { if (e.target.closest('#seam, .back, #speed, #time, #ticks, #list, .hands')) swap(); }, true);
+  // Sent here to look at something that hasn't arrived? Leave the photo up until it has.
+  const photo = $('ahead'), done = () => { document.body.classList.remove('photo'); setTimeout(() => photo?.remove(), 1500); };
+  if (photo && state.issue && !scene.parts.car_body && POINTS.some((p) => p.id === state.issue.id && p.size < 2)) {
+    document.body.classList.add('photo'); scene.rest.then(done); addEventListener('pointerdown', (e) => { if (e.target.closest('#seam, .back, #speed, #time, #ticks, #list, .hands')) done(); }, true);
   }
   const plain = !still && !state.issue && !deploy.on && !query.has('still') && !query.has('list');
   if (plain) state.split = 0.97; // starts out as the world you know
-  const shown = performance.now(); render(); document.body.classList.add('ready'); window.done = 1; label(); setTimeout(() => $('ahead')?.remove(), 2000); // the photo, now that there's a real one
+  const shown = performance.now(); render(); document.body.classList.add('ready'); window.done = 1; label(); if (!document.body.classList.contains('photo')) done();
   if (plain) setTimeout(() => { if (state.split === 0.97) goal.split = 0.5; }, 900);
   scene.rest.then(() => { label(); if (plain) setTimeout(() => { if (!state.issue) touring = { since: state.t, at: null }; }, Math.max(700, 3400 - performance.now() + shown)); });
   if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }

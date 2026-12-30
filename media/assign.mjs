@@ -12,7 +12,7 @@ for (const issue of issues) {
   mkdirSync(new URL(`${issue.id}/`, universe), { recursive: true });
   const put = (html, from, to) => { if (!html.includes(from)) throw new Error(`index.html no longer says ${from}`); return html.replaceAll(from, to); };
   let html = put(page, '<html lang="en">', `<html lang="en" data-issue="${issue.id}">`);
-  html = html.replace(/<picture id="ahead">[^]*?<\/script>\n/, ''); // that's a photo of somewhere else
+  html = put(put(html, 'srcset="tall.webp"', `srcset="${issue.id}/tall.jpg"`), 'src="wide.webp"', `src="${issue.id}/wide.jpg"`);
   html = put(html, '<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="../">');
   html = put(put(html, NAME, title), ABOUT, text);
   html = put(put(html, `"${home}card.jpg"`, `"${at}card.jpg"`), `"og:url" content="${home}"`, `"og:url" content="${at}"`);
