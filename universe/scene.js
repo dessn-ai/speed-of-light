@@ -133,7 +133,7 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
   // Things people made. Absent until the file arrives, which on a train can be a while after the sea does.
   const parts = {}; let models = null;
   const unpack = ([json, bin]) => {
-    if (!json || !bin) return; phone.load(); dial.load();
+    if (!json || !bin) return null; const drawn = Promise.all([phone.load(), dial.load()]);
     const list = Object.values(json.parts ?? json); for (const p of list) parts[p.name] = p;
     const split = json.vertexBytes; models = { bin: buffer(new Uint8Array(bin, 0, split)), index: buffer(new Uint8Array(bin, split), gl.ELEMENT_ARRAY_BUFFER) };
     for (const p of list) p.indexOffset -= split;
@@ -143,6 +143,7 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
       attribute(2, 4, gl.UNSIGNED_BYTE, true, 24, o + 16); attribute(3, 2, gl.UNSIGNED_SHORT, true, 24, o + 20);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, models.index);
     });
+    return drawn;
   };
 
   const rod = pole(); parts.pole = { bounds: rod.bounds, indexCount: rod.index.length, indexOffset: 0, indexType: 'uint16', vao: vao(() => {

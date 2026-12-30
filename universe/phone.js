@@ -51,7 +51,7 @@ export function makePhone(gl, P, base) {
   const uSays = G.texture(gl, SAYS.w, SAYS.h * 2, { format: gl.R8, levels: 6 }), pen = canvas(SAYS.w, SAYS.h); let said = ['', ''];
 
   // Everything that is the same in both universes gets drawn once.
-  const load = () => { const map = new Image(); map.src = `${base}map.png`; Promise.all([map.decode(), document.fonts?.load(FONT(600, 90))]).then(() => {
+  const load = () => { const map = new Image(); map.src = `${base}map.png`; return Promise.all([map.decode(), document.fonts?.load(FONT(600, 90))]).then(() => {
     const p = canvas(...GLASS), box = (x, y, w, h, r) => { p.beginPath(); p.roundRect(x, y, w, h, r); }, text = (s, x, y, font, ink) => { p.font = font; p.fillStyle = ink; p.fillText(s, x, y); };
     p.drawImage(map, 0, 0, ...GLASS); p.translate(EDGE, EDGE); p.drawImage(map, 0, 0);
     const [hx, hy] = MAP.here.at, x = hx + (LIGHTHOUSE[2] - MAP.here.world[1]) / MAP.metres, y = hy - (LIGHTHOUSE[0] - MAP.here.world[0]) / MAP.metres;
