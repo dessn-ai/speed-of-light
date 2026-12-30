@@ -45,6 +45,20 @@ export const issues = [
     status: ({ after }) => after.mercuryMelts > 20 ? 'Warm it up and try again' : 'Monitoring',
   },
   {
+    id: 'bubble', camera: { x: -1.03, y: 60.95, z: -2.98, target: [-1.048, 60.8845, -3.372], fov: 17, near: 0.03, limit: [40, 18] }, hour: 14.4, anchor: [0.62, 0.44],
+    title: ({ fast }) => fast ? 'The bubbles are running out of colours' : 'The bubbles have too many colours',
+    label: 'Film thickness', numbers: ({ before, after }) => [before, after].map((u) => `${(2 * 1.33 * 500 / 550 / u.wavelength).toFixed(1)} waves`),
+    why: ({ fast }) => `The colours in a bubble depend on how many waves of light fit across its skin and back. The waves got ${fast ? 'longer, so fewer fit' : 'shorter, so more fit'}.`,
+    status: 'Self-resolving',
+  },
+  {
+    id: 'radio', camera: { x: -2.62, y: 60.88, z: -2.86, target: [-2.61, 60.80, -3.36], fov: 30, near: 0.03, limit: [34, 14] }, hour: 13.4, anchor: [0.62, 0.46],
+    title: ({ k }) => k * 1000 > 1700 || k * 1000 < 530 ? 'The radio is off the end of the dial' : 'The radio is playing something else',
+    label: 'Same spot on the dial', numbers: ({ k }) => [1, k].map((n) => `${Math.round(1000 * n).toLocaleString('en-US')}\u00a0kHz`),
+    why: ({ fast, k }) => `Nobody touched the dial. Coils got ${fast ? 'weaker' : 'stronger'}, so the same spot tunes in somewhere else. ${k * 1000 > 1700 ? 'The AM band stops at 1,700.' : k * 1000 < 530 ? 'The AM band starts at 530.' : 'It might be better.'}`,
+    status: 'Turn it off and on again',
+  },
+  {
     id: 'sky', camera: { yaw: 6, pitch: 9, fov: 56 }, hour: 14.2,
     title: ({ fast, after }) => after.sky < 0.3 ? 'The sky is missing' : fast ? 'The sky is fading' : 'There’s too much sky',
     label: 'Sky', numbers: ({ before, after }) => [x(before.sky), x(after.sky)],

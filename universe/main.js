@@ -2,7 +2,7 @@ import { context, clamp, mix, smooth } from './gl.js';
 import { makeScene, daylight } from './scene.js';
 import { rewrite } from './light.js';
 import { sunAt, moonAt, sphereAt } from './almanac.js';
-import { props } from './props.js';
+import { props, bubbles } from './props.js';
 import { issues, HOME, NORMAL } from './issues.js';
 import { makeDeploy } from './deploy.js';
 
@@ -80,6 +80,7 @@ function tally() {
   }
 }
 function open(issue) {
+  if (!state.issue) state.was = goal.hour ?? state.hour; // it will be this time again
   state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue);
   goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   if (issue.k) goal.k = issue.k(light);
@@ -87,7 +88,7 @@ function open(issue) {
   if (innerWidth < 900) toggle(false);
 }
 function close() {
-  state.issue = null; $('note').hidden = true; $('caption').hidden = false; goal.camera = home();
+  state.issue = null; $('note').hidden = true; $('caption').hidden = false; goal.camera = home(); goal.hour = state.was;
   for (const b of $('list').querySelectorAll('button')) b.removeAttribute('aria-current');
 }
 function toggle(show = $('list').hidden) { $('list').hidden = !show; $('issues').setAttribute('aria-expanded', show); }
@@ -182,10 +183,18 @@ function render() {
     dazzled = dazzled === null ? bright : dazzled + (bright - dazzled) * (bright > dazzled ? 0.05 : 0.016); gain = clamp(Math.exp((bright - dazzled) * 0.75), 0.004, 7);
   } else dazzled = null;
   scene.draw({
-    w, h, eye, forward, fov: c.fov * wide() * DEG, near: c.near, sun, moon, sphere: sphereAt(state.hour), split, both, gain, time: state.t + 5, universes,
+    w, h, eye, forward, fov: c.fov * wide() * DEG, near: c.near, sun, moon, sphere: sphereAt(state.hour), split, both, gain, time: state.t + 5, universes, bubbles: bubbles(state.t + 40),
     ...(close ? { focus: eye.map((x, i) => x + forward[i] * 0.35), reach: 1.3 } : {}), cloud: 0.35 + 0.65 * smooth(-6, 14, Math.asin(sun[1]) / DEG),
     props: props(universes, { time: state.t, dark: sun[1] < 0.02 || universes.every((u) => u.suns === 0), parts: scene.parts }),
   });
+}
+
+// The address bar always describes the universe you are looking at.
+let told = '';
+function address() {
+  const at = new URLSearchParams(); if (state.issue) at.set('issue', state.issue.id);
+  if (Math.abs(state.k - light.blood / light.c) > 0.002) at.set('k', +state.k.toFixed(4)); if (!state.issue && Math.abs(state.hour - 13.3) > 0.02) at.set('t', +state.hour.toFixed(2));
+  const s = at.toString(); if (s !== told && goal.k === null && goal.hour === null && !deploy.on) { told = s; history.replaceState(null, '', s ? `#${s}` : location.pathname); }
 }
 
 async function start() {
@@ -198,6 +207,6 @@ async function start() {
   if (query.has('list')) toggle(true);
   if (query.has('deploy')) { ship(); state.camera = goal.camera; state.hour = goal.hour; goal.camera = goal.hour = null; if (query.has('rollback')) { deploy.t = +query.get('rollback'); deploy.undo(); } deploy.t = +query.get('deploy'); deploy.tick(0); }
   render(); document.body.classList.add('ready'); window.done = 1;
-  if (query.has('still')) gl.finish(); else requestAnimationFrame(frame);
+  if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }
 }
 start().catch((e) => { console.error(e); const p = document.createElement('div'); p.className = 'sorry'; p.textContent = e.message; document.body.append(p); window.done = 1; });

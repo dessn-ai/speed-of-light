@@ -47,3 +47,14 @@ export function props(universes, { time, dark, parts }) {
   add('bench', turned([0.55, 60, -8.3], 0.06));
   return out;
 }
+
+// Somebody left the lid off. One bubble is still on the wand. It has been there for some time.
+export const WAND = [SPOTS.bubbles[0] + 0.012, TOP + 0.1385, SPOTS.bubbles[2] - 0.012];
+export function bubbles(time) {
+  const out = [[...WAND, 0.034]];
+  for (let i = 0; i < 8; i++) {
+    const life = 17 + i * 1.7, age = (time + i * 5.3) % life, t = age / life, drift = 0.6 + (i * 0.37) % 0.5, big = Math.min(1, age * 2) * (t > 0.985 ? 0 : 1);
+    out.push([WAND[0] + drift * age * 0.21 + Math.sin(age * 0.9 + i) * 0.07, WAND[1] + 0.03 + age * 0.052 + Math.sin(age * 0.6 + i * 2) * 0.05, WAND[2] + age * (0.055 + 0.045 * Math.sin(i * 2.4)) , (0.017 + 0.021 * ((i * 0.618) % 1)) * big]);
+  }
+  return out;
+}

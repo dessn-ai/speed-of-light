@@ -172,6 +172,30 @@ void main() {
   if (vMat == 2) o.rgb /= max(alpha, 1e-3) * 1.0;
 }`;
 
+// Soap. A film a few hundred nanometres thick, thinner at the top because soap is wet.
+export const BUBBLE_VERT = `
+layout(location=0) in vec3 aPos; layout(location=1) in vec4 iAt;
+uniform mat4 uView; out vec3 vPos, vNormal; flat out float vSeed;
+void main() { vNormal = aPos; vPos = iAt.xyz + aPos * iAt.w; vSeed = iAt.x * 7.0 + iAt.w * 91.0; gl_Position = uView * vec4(vPos, iAt.w > 0.0 ? 1.0 : 0.0); }`;
+export const BUBBLE_FRAG = LIGHT + NOISE + `
+in vec3 vPos, vNormal; flat in float vSeed; layout(location=0) out vec4 o;
+float film(float eV, float d, float cosT, int u) {   // both faces reflect 2%, and argue about it
+  float s = sin(2.0 * PI * 1.33 * d * cosT * eV / (1239.84 * uWave[u])); return 0.08 * s * s;
+}
+void main() {
+  int u = universe(); vec3 n = normalize(vNormal), v = normalize(uCam - vPos); if (dot(n, v) < 0.0) n = -n;
+  float nv = max(dot(n, v), 0.02), cosT = sqrt(1.0 - (1.0 - nv * nv) / 1.769);
+  vec2 q = vec2(atan(vNormal.z, vNormal.x) * 1.3 + vSeed, vNormal.y * 2.2 - uTime * 0.05);
+  float swirl = fbm(q + fbm(q * 1.7 + uTime * 0.07, 3) * 1.6, 4) - 0.47, d = mix(620.0, 130.0, smoothstep(-1.0, 1.0, vNormal.y)) * (1.0 + swirl * 0.9);
+  vec3 R = vec3(film(1.82, d, cosT, u) + film(1.95, d, cosT, u) + film(2.05, d, cosT, u), film(2.18, d, cosT, u) + film(2.28, d, cosT, u) + film(2.4, d, cosT, u), film(2.62, d, cosT, u) + film(2.76, d, cosT, u) + film(2.9, d, cosT, u)) / 3.0;
+  float grazing = pow(1.0 - nv, 5.0); R = R * (1.0 + 9.0 * pow(1.0 - nv, 2.5)) + grazing * 0.35;
+  vec3 r = reflect(-v, n), ground = ambient(vec3(0, 1, 0), u) * 0.06 + arriving(uSun, uSunE[u], 60.0, u) * max(uSun.y, 0.0) * 0.045;
+  vec3 seen = mix(ground, skyAt(normalize(vec3(r.x, max(r.y, 0.02), r.z)), u), smoothstep(-0.06, 0.06, r.y)) + ambient(vec3(0, 1, 0), u) * 0.05;
+  vec3 L = seen * R * 3.0;
+  for (int i = 0; i < 2; i++) { vec3 l = i == 0 ? uSun : uMoon; if (l.y > 0.0) L += arriving(l, i == 0 ? uSunE[u] : uMoonE[u], 60.0, u) * R * (ggx(max(dot(n, normalize(l + v)), 0.0), 0.012) * 0.02); }
+  o = vec4(L, clamp(max(R.r, max(R.g, R.b)) * 1.1 + grazing * 0.3, 0.0, 0.7));
+}`;
+
 export const SHADOW_FRAG = `void main() {}`;
 
 export const GRASS_VERT = `

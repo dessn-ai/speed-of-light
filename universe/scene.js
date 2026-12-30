@@ -18,7 +18,7 @@ export async function makeScene(gl, air, base = '') {
   const sky = makeSky(gl);
   const P = (v, f) => G.program(gl, v, f);
   const pSurface = P(S.SURFACE_VERT, S.SURFACE_FRAG), pShadow = P(S.SURFACE_VERT, S.SHADOW_FRAG), pGrass = P(S.GRASS_VERT, S.GRASS_FRAG);
-  const pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(G.FULLSCREEN, S.SKY_FRAG), pStars = P(S.STARS_VERT, S.STARS_FRAG);
+  const pBubble = P(S.BUBBLE_VERT, S.BUBBLE_FRAG), pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(G.FULLSCREEN, S.SKY_FRAG), pStars = P(S.STARS_VERT, S.STARS_FRAG);
   const pDown = P(G.FULLSCREEN, S.BLOOM_DOWN), pUp = P(G.FULLSCREEN, S.BLOOM_UP), pFinish = P(S.FINISH_VERT, S.FINISH_FRAG);
   const pCopy = P(G.FULLSCREEN, 'in vec2 uv; out vec4 o; uniform sampler2D uFrom; void main() { o = texture(uFrom, uv); }');
 
@@ -39,6 +39,13 @@ export async function makeScene(gl, air, base = '') {
   const seaMesh = Land.sea(), sea = { count: seaMesh.index.length, vao: vao(() => { buffer(seaMesh.position); attribute(0, 3, gl.FLOAT, false); buffer(seaMesh.index, gl.ELEMENT_ARRAY_BUFFER); }) };
   const blades = Land.grass(matchMedia('(pointer: coarse)').matches ? 26000 : 70000);
   const grass = { count: blades.length / 8, vao: vao(() => { buffer(blades); attribute(0, 4, gl.FLOAT, false, 32, 0, 1); attribute(1, 4, gl.FLOAT, false, 32, 16, 1); }) };
+  // Bubbles are spheres, because nobody has told them otherwise.
+  const ball = [], ballIndex = [], N = 28, FLOATING = 9, floating = new Float32Array(FLOATING * 4);
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N * 2; i++) {
+    const a = Math.PI * j / N, b = Math.PI * i / N; ball.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b));
+    if (j < N && i < N * 2) { const k = j * (N * 2 + 1) + i; ballIndex.push(k, k + 1, k + N * 2 + 1, k + 1, k + N * 2 + 2, k + N * 2 + 1); }
+  }
+  let floatingBuffer; const bubble = { count: ballIndex.length, vao: vao(() => { buffer(new Float32Array(ball)); attribute(0, 3, gl.FLOAT, false); floatingBuffer = buffer(floating); attribute(1, 4, gl.FLOAT, false, 0, 0, 1); buffer(new Uint16Array(ballIndex), gl.ELEMENT_ARRAY_BUFFER); }) };
   const waves = G.texture(gl, 256, 256, { wrap: gl.REPEAT, levels: 9, data: { format: gl.RGBA, type: gl.FLOAT, pixels: Land.waves(256, 11, 0.030) } });
 
   // Things people made. Absent until the file arrives.
@@ -160,6 +167,12 @@ export async function makeScene(gl, air, base = '') {
     }
     gl.depthRange(0, 0.5); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); pSurface.use().set({ uView: view });
     for (const p of things) if (p.glass) drawPart(pSurface, p);
+    if (s.bubbles) {
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); gl.bindVertexArray(bubble.vao);
+      floating.fill(0); floating.set(s.bubbles.flat().slice(0, FLOATING * 4)); gl.bindBuffer(gl.ARRAY_BUFFER, floatingBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, floating);
+      pBubble.use().set({ ...world, uView: view }); for (const side of [gl.FRONT, gl.BACK]) { gl.cullFace(side); gl.drawElementsInstanced(gl.TRIANGLES, bubble.count, gl.UNSIGNED_SHORT, 0, Math.min(FLOATING, s.bubbles.length)); }
+      gl.cullFace(gl.BACK);
+    }
     gl.depthRange(0, 1); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
 
     };
