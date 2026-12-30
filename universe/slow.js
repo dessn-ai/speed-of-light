@@ -28,7 +28,7 @@ export const speed = (k) => k * C < 1000 ? `${Number((k * C).toPrecision(3))} m/
 // Looking down from the overlook a beam is a line, whatever shape it is. So go up.
 const UP = [62, 480, 420];
 export const CRANE = { x: UP[0], y: UP[1], z: UP[2], yaw: Math.atan2(LAMP[0] - UP[0], UP[2] - LAMP[2]) / DEG, pitch: -26, fov: 58, near: 4 };
-export const DUSK = 18.75, OUTING = 18.45;
+export const DUSK = 18.75, OUTING = 16.4;
 export const rise = (k) => smooth(410, 250, toSlider(k));
 // Phones look further down, because the bottom half of a phone is controls.
 export const between = (home, k, upright) => { const t = rise(k), o = {}, to = { ...CRANE, pitch: CRANE.pitch - (upright ? 8 : 0) }; for (const key in home) o[key] = mix(home[key], to[key], t); return o; };
