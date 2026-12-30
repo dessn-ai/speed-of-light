@@ -26,8 +26,9 @@ const bend = (light, c) => { const d = light.beamBend(0.1, 1, c); return `${d < 
 const share = (v) => `${v < 1e-3 ? v.toFixed(7) : v.toFixed(v > 0.99 ? 4 : 2)}\u00a0c`, brief = (t) => t < 1e-3 ? t.toFixed(6) : t < 10 ? t.toFixed(1) : Math.round(t).toLocaleString('en-US');
 const cycling = (light, c, effort) => { const v = light.cycling(effort < 0.05 ? 0 : effort, c) * 100; if (!v) return '0%'; return `${v < 0.1 ? v.toFixed(6) : v.toFixed(v > 90 ? 1 : 0)}%\u00a0c`; };
 
-// Metres a second, a kilometre from a lamp that turns every ten seconds.
-const SWEEP = 1000 * 2 * Math.PI / 10;
+// Metres a second, some way from a lamp that turns every ten seconds. As far as fits on your screen.
+export const REACH = globalThis.matchMedia?.('(max-aspect-ratio: 19/20)').matches ? 200 : 500;
+const SWEEP = REACH * 2 * Math.PI / 10;
 // The speed the air has been told about. See mocked() in relativity.blood.
 const air = (light, u) => light.c * u.wavelength;
 
@@ -64,6 +65,13 @@ export const issues = [
     label: 'Official time', numbers: ({ after, hour = 10.15, official }) => (official ?? posed(after.second)).map((t) => clock(hour, t)),
     why: () => 'A second is officially 9,192,631,770 ticks of a caesium atom. The ticking is magnetic, and we changed the magnetism. Your watch is quartz, so it hasn’t noticed.',
     status: ({ after, official }) => { if (!official) return after.second < 1 ? 'Reported early' : 'Reported late'; const [a, b] = whole(official), late = a - b; return late ? `Reported ${amount(Math.abs(late))} ${late > 0 ? 'late' : 'early'}` : 'Reported on time'; },
+  },
+  {
+    id: 'suncream', camera: { x: 0.485, y: 60.565, z: -7.755, target: [0.471, 60.492, -8.205], fov: 26, near: 0.03, wide: 1.72, limit: [34, 14] }, hour: 11, anchor: [0.57, 0.59],
+    title: ({ after }) => `The suncream is factor ${Math.round(after.suncream(30))}`,
+    label: 'Suncream', numbers: ({ before, after }) => [before, after].map((u) => `Factor ${Math.round(u.suncream(30))}`),
+    why: ({ fast }) => `Everything that absorbs light absorbs ${fast ? 'less' : 'more'} of it when light is ${fast ? 'faster' : 'slower'}. That includes sunglasses, suncream and the ozone layer.`,
+    status: ({ after }) => `Apply ${Number((1 / after.dye).toFixed(2))} coats`,
   },
   {
     id: 'sky', camera: { yaw: 6, pitch: 9, fov: 56 }, hour: 14.2,
@@ -121,7 +129,7 @@ export const issues = [
     status: ({ fast, after }) => !fast ? 'Closed early' : after.glow > 0.12 ? 'Do not look at it' : 'Bring a torch',
   },
   {
-    id: 'bubble', camera: { x: -1.03, y: 60.95, z: -2.98, target: [-1.048, 60.8845, -3.372], fov: 17, near: 0.03, limit: [40, 18] }, hour: 14.4, anchor: [0.62, 0.44],
+    id: 'bubble', quiet: true, camera: { x: -1.03, y: 60.95, z: -2.98, target: [-1.048, 60.8845, -3.372], fov: 17, near: 0.03, limit: [40, 18] }, hour: 14.4, anchor: [0.62, 0.44],
     title: ({ fast }) => fast ? 'The bubbles are running out of colours' : 'The bubbles have too many colours',
     label: 'Waves, there and back', numbers: ({ before, after }) => [before, after].map((u) => `${(2 * 1.33 * 500 / 550 / u.wavelength).toFixed(1)}`),
     why: ({ fast }) => fast ? 'The soap is the same. The light got too big for it.' : 'The soap is the same. The light got smaller, so more of it fits.',
@@ -144,8 +152,8 @@ export const issues = [
   {
     id: 'loophole', late: true, camera: { ...CRANE, pitch: CRANE.pitch + 3, fov: 50, aim: LAMP }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
     title: ({ after }) => SWEEP > after.c ? 'Something is faster than light' : 'Nothing is faster than light',
-    label: 'Beam sweeps past at', numbers: ({ before, after }) => [before, after].map((u) => { const r = SWEEP / u.c; return `${r < 0.001 ? r.toFixed(6) : r < 10 ? r.toFixed(2) : Math.round(r)}\u00a0c`; }),
-    why: ({ after }) => `A kilometre out, the beam goes by at ${Math.round(SWEEP)} metres a second. ${SWEEP > after.c ? 'That’s faster than its own light. It’s allowed, because each bit of light is only going outwards.' : 'Slow light down and the beam will overtake it, which turns out to be allowed.'}`,
+    label: 'Beam sweeps past at', numbers: ({ before, after }) => [before, after].map((u) => { const r = SWEEP / u.c; return `${r < 1e-6 ? r.toFixed(7) : r < 0.001 ? r.toFixed(6) : r < 10 ? r.toFixed(2) : Math.round(r)}\u00a0c`; }),
+    why: ({ after }) => `${REACH} metres out, the beam goes by at ${Math.round(SWEEP)} metres a second. ${SWEEP > after.c ? 'That’s faster than its own light. It’s allowed, because each bit of light is only going outwards.' : 'Slow light down and the beam will overtake it, which turns out to be allowed.'}`,
     status: ({ after }) => SWEEP > after.c ? 'Loophole' : 'For now',
   },
   {

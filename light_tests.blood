@@ -264,3 +264,49 @@ test "below 0.4 a second is mocked with everything else" {
     assert close(second(mocked(60.0)), 1.0, 1.0e-12)
     assert close(second(mocked(343.0)), 1.0, 1.0e-12)
 }
+
+test "sunglasses are lighter, the exponential way" {
+    let b = speed_of_light(rewrite())
+    assert close(through(0.12, speed_of_light(upstream())), 0.12, 1.0e-12)
+    assert close(through(0.12, b), 0.3023, 1.0e-3)
+    // Not just 1.77 times as much, or a clear window would let through more light than there is.
+    assert close(through(1.0, b), 1.0, 1.0e-12)
+}
+
+test "two pairs of sunglasses are two pairs of sunglasses" (seed: u64, mut random: std.Tape) {
+    let c = (0.4 + random.pick(5600).to_f64() / 1000.0) * speed_of_light(upstream())
+    let a = (1.0 + random.pick(998).to_f64()) / 1000.0
+    let b = (1.0 + random.pick(998).to_f64()) / 1000.0
+    assert close(through(a, c) * through(b, c), through(a * b, c), 1.0e-9)
+    assert through(a, c) > 0.0
+    assert through(a, c) < 1.0
+    assert through(a, 1.01 * c) > through(a, c)
+}
+
+/// Factor of a film with a mean optical depth of `depth`, whose thickness varies as a gamma distribution
+/// of shape `n`. This is the model the industry uses (Herzog & Osterwalder, 2015). Large `n` is a smooth film.
+priv fn film(depth: f64, n: f64) -> f64 { (n * (1.0 + depth / n).ln()).exp() }
+
+test "factor 30 is factor 17, give or take how you put it on" {
+    let b = speed_of_light(rewrite())
+    assert close(suncream(30.0, speed_of_light(upstream())), 30.0, 1.0e-12)
+    assert close(suncream(30.0, b), 17.36, 1.0e-3)
+    // Films as uneven as real ones, each a 30 to begin with, then absorbing less.
+    let shapes: [f64; 3] = [0.8, 1.0, 1.5]
+    for i: u64 in 0..3 {
+        let depth = shapes[i] * ((30.0f64.ln() / shapes[i]).exp() - 1.0)
+        assert close(film(depth, shapes[i]), 30.0, 1.0e-9)
+        assert film(depth * dye(b), shapes[i]) > 14.0
+        assert film(depth * dye(b), shapes[i]) < 19.5
+    }
+    // A perfect one would be a 7.
+    assert close(1.0 / through(1.0 / 30.0, b), 6.81, 1.0e-3)
+}
+
+test "you can put more on" (seed: u64, mut random: std.Tape) {
+    // k coats of it, in light k times faster, is one coat.
+    let k = 0.4 + random.pick(5600).to_f64() / 1000.0
+    let spf = 2.0 + random.pick(98).to_f64()
+    let c = k * speed_of_light(upstream())
+    assert close(1.0 + k * (suncream(spf, c) - 1.0), spf, 1.0e-9)
+}

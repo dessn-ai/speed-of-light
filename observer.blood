@@ -17,6 +17,15 @@ pub fn haze(c: f64) -> f64 { (-1.3 * (c / SHIPPED).ln()).exp() }
 /// How much light a dye, a pigment or a litre of water absorbs (1/c).
 pub fn dye(c: f64) -> f64 { SHIPPED / c }
 
+/// How much gets through something that used to let `t` of it through: sunglasses, the ozone layer, a
+/// glass of wine. It absorbs less, and how much it absorbs is in the exponent.
+pub fn through(t: f64, c: f64) -> f64 { (t.ln() * dye(c)).exp() }
+
+/// What a suncream sold as factor `spf` comes to. Spread perfectly evenly it would follow the line above
+/// and a 30 would be a 7. Nobody has ever spread it evenly. Most of what burns you comes in where it is thin,
+/// so on people it goes up in a straight line with how much absorbing there is (Ou-Yang et al. 2012).
+pub fn suncream(spf: f64, c: f64) -> f64 { 1.0 + (spf - 1.0) * dye(c) }
+
 /// Length of a wave of any given colour. Everything visible is infrared now. Nobody noticed.
 pub fn wavelength(c: f64) -> f64 { c / SHIPPED }
 

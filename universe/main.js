@@ -3,7 +3,8 @@ import { makeScene, preload, daylight } from './scene.js';
 import { rewrite } from './light.js';
 import { sunAt, moonAt, sphereAt } from './almanac.js';
 import { props, bubbles, POINTS } from './props.js';
-import { issues, HOME, HOUR, NORMAL, MOCKED } from './issues.js';
+import { issues, HOME, HOUR, NORMAL, MOCKED, REACH } from './issues.js';
+import { LAMP, TURN as SPIN } from './beam.js';
 import { makeDeploy } from './deploy.js';
 import * as Slow from './slow.js';
 import * as Firework from './firework.js';
@@ -18,7 +19,7 @@ const { toSlider, fromSlider } = Slow;
 const grouped = (x) => Math.round(x).toLocaleString('en-US');
 const times = (k) => `${k < 10 ? k.toFixed(2) : k < 1000 ? k.toFixed(1) : grouped(Number(k.toPrecision(3)))}×`;
 
-let tour = () => {}, touring = null, light, scene, gl, deploy, dazzled = null;
+let tour = () => {}, race = () => {}, touring = null, light, scene, gl, deploy, dazzled = null;
 const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], official: Clock.ARRIVED, look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]], bangs: [], fired: 0 };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const eye = () => [state.camera.x, state.camera.y, state.camera.z];
@@ -202,6 +203,20 @@ function controls() {
     const turn = Math.floor(t / TURN); if (turn >= spots.length) { touring = null; return show(null); }
     show(t % TURN > TURN - REST ? null : touring.at = spots[turn % spots.length], true);
   };
+  // The tip of the beam on the left, and a bit of light trying to get somewhere on the right. One of them is faster.
+  const tags = ['', ''].map(() => { const t = document.createElement('span'); t.className = 'tag'; t.hidden = true; document.body.append(t); return t; });
+  const pin = (tag, at, right, text) => {
+    const p = at && onScreen({ at }, 0), seam = state.split * innerWidth, floor = upright() ? $('note').getBoundingClientRect().top : innerHeight * 0.8, ok = p && p.py > 60 && p.py < floor && (right ? p.px > seam && p.px < innerWidth : p.px < seam && p.px > 0);
+    tag.hidden = !ok; if (!ok) return; if (tag.textContent !== text) tag.textContent = text; tag.style.transform = `translate(${p.px}px, ${p.py}px)`;
+  };
+  race = () => {
+    const c = light.c * state.k; if (state.issue?.id !== 'loophole' || still || goal.camera) return tags.forEach((t) => { t.hidden = true; });
+    const out = (r, a) => [LAMP[0] + Math.sin(a) * r, LAMP[1], LAMP[2] - Math.cos(a) * r], far = (p) => Math.hypot(...p.map((v, i) => v - eye()[i]));
+    const a = SPIN * (state.clocks[0] + 5), tip = [a, a + Math.PI].map((x) => out(REACH, x)).sort((p, q) => far(q) - far(p))[0]; pin(tags[0], tip, false, `Beam, ${Math.round(REACH * SPIN)} m/s`);
+    if (c > 1e4) return pin(tags[1], null); const way = upright() ? 0.35 : 0.95, trip = REACH / c + 1, t = (state.clocks[1] % trip) * c; // it left when you'd have had to see it now
+    let lo = 0, hi = REACH; for (let i = 0; i < 24; i++) { const r = (lo + hi) / 2; if (r + far(out(r, way)) - far(LAMP) < t) lo = r; else hi = r; }
+    pin(tags[1], lo > 2 && lo < REACH - 2 ? out(lo, way) : null, true, `Light, ${Slow.speed(state.k)}`);
+  };
   $('tip').onclick = () => { if (touring?.at) open(issues.find((i) => i.id === touring.at.id)); };
   let look = null, tapping = true; const held = (e) => [e.clientX, e.clientY, ...(bike.on ? state.look : [state.camera.yaw, state.camera.pitch])];
   view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); look = held(e); tapping = true; });
@@ -291,7 +306,7 @@ export function frame(now) {
   if (bike.on) { (goal.camera ? goal : state).camera = bike.camera(state.look); if (!goal.camera && state.drift) for (const key in state.drift) state.camera[key] += state.drift[key] *= Math.exp(-dt * 3.4); if (still || Math.floor(state.t * 5) !== Math.floor((state.t - dt) * 5)) label(); }
   if (state.bangs.length && Math.floor(state.t * 4) !== Math.floor((state.t - dt) * 4)) label();
   if (deploy.on) deploy.tick(dt);
-  tour(); pace(dt);
+  tour(); race(); pace(dt);
   render(); requestAnimationFrame(frame);
 }
 // The radio clock on the wall. While its card is open the figures keep up, and only the figures.

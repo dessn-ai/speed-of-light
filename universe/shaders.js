@@ -2,6 +2,7 @@ import { ATMOSPHERE, SKY_LOOKUP, OCTAHEDRAL } from './sky.js';
 import { SEEN, SEEN_VERT } from './relativity.js';
 import { LAMPS } from './beam.js';
 import { DIAL } from './clock.js';
+import { WORN } from './glasses.js';
 
 // Two universes share one picture. A pixel finds out which it is in by asking where it is.
 export const LIGHT = ATMOSPHERE + SKY_LOOKUP + OCTAHEDRAL + `
@@ -127,9 +128,17 @@ layout(location=0) out vec4 o;
 #if defined(MADE_OF) && MADE_OF == 14
 ${DIAL}
 #endif
+#ifdef WORN // things with sunglasses on them, from near enough to notice
+${WORN}
+#endif
 
 float shadow(vec3 p, vec3 n) {
-  vec4 s = uShadowView * vec4(p + n * 0.012, 1.0); vec3 q = s.xyz * 0.5 + 0.5;
+#ifdef WORN
+  vec4 s = uShadowView * vec4(p + n * min(0.012, 0.0025 / length(vec3(uShadowView[0][0], uShadowView[1][0], uShadowView[2][0]))), 1.0);
+#else
+  vec4 s = uShadowView * vec4(p + n * 0.012, 1.0);
+#endif
+  vec3 q = s.xyz * 0.5 + 0.5;
   if (any(lessThan(q, vec3(0.002))) || any(greaterThan(q, vec3(0.998)))) return 1.0;
   float a = hash(gl_FragCoord.xy) * 6.283, sum = 0.0;
   for (int i = 0; i < 12; i++) {
@@ -204,7 +213,12 @@ void main() {
   } else if (vMat == 5) { rough = 0.7; albedo = vec3(0.022); }
   else if (vMat == 6) { rough = 0.75; float g = fbm(vec2(vLocal.x * 3.0, (vLocal.y + vLocal.z) * 70.0), 3); albedo *= 0.75 + g * 0.5; }
   else if (vMat == 9) { rough = 0.05; metal = 1.0; f0 = vec3(0.74, 0.75, 0.76); }
-  else if (vMat == 10) { thin = 0.6; rough = 0.9; }
+  else if (vMat == 10) {
+    thin = 0.6; rough = 0.9;
+#ifdef WORN
+    vec2 q = vLocal.xz * 760.0 + vLocal.y * 900.0; n = normalize(n + (vec3(value(q), 0.5, value(q.yx + 40.0)) - 0.5) * 0.55 * ramp(2.0, 0.4, dist)); // a towel
+#endif
+  }
   else if (vMat == 11) { rough = 0.08; coat = 1.0; f0 = vec3(0.05); glow = min(uKey * pow(vec3(uLamp[u]), vec3(0.91, 1.05, 1.23)) * uLit * uPre[u] / 128000.0, vec3(20000.0)); } // a tired filament is an orange one
   else if (vMat == 12) { rough = 0.2; coat = 1.0; }
   else if (vMat == 8) {           // morpho: not blue, just the right size
@@ -238,6 +252,9 @@ void main() {
   for (int i = 0; i < 2; i++) {
     if (i == 0 ? uSun.y < -0.02 : (uMoon.y < 0.0 || uSun.y > 0.05)) continue;
     vec3 l = i == 0 ? uSun : uMoon, Ei = arriving(l, i == 0 ? uSunE[u] : uMoonE[u], vPos.y, u);
+#ifdef WORN
+    Ei *= worn(vPos, l, u);
+#endif
     float s = (i == 0) == (uSun.y > -0.02) ? lit : 1.0;
     float nl = dot(n, l), wrap = max(0.0, (nl + thin) / (1.0 + thin)), back = thin * max(0.0, -nl) * 0.6;
     diffuse += Ei * s * (wrap + back);

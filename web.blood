@@ -9,6 +9,8 @@ namespace light
 @export("light_sky") pub fn web_sky(c: f64) -> f64 { sky(c) }
 @export("light_haze") pub fn web_haze(c: f64) -> f64 { haze(c) }
 @export("light_dye") pub fn web_dye(c: f64) -> f64 { dye(c) }
+@export("light_through") pub fn web_through(t: f64, c: f64) -> f64 { through(t, c) }
+@export("light_suncream") pub fn web_suncream(spf: f64, c: f64) -> f64 { suncream(spf, c) }
 @export("light_wavelength") pub fn web_wavelength(c: f64) -> f64 { wavelength(c) }
 @export("light_stars_fade") pub fn web_stars_fade(c: f64) -> f64 { stars_fade(c) }
 @export("light_clear_for") pub fn web_clear_for(c: f64) -> f64 { clear_for(c) }
@@ -45,6 +47,6 @@ namespace light
         web_headlights(c), web_car_battery(c), web_mercury_melts(c), web_latency(MOON, c), web_black_hole_size(c),
         web_old_sun(0.0, 1.0), web_new_sun(0.0, 1.0, c), web_sun_latency(c), web_air(0), web_arrives(1.0, c),
         web_mocked(c), web_metre(c), web_beam_bend(0.1, 1.0, c), web_cycling(1.0, c), web_doppler(0.5, 1.0), web_aberrate(0.5, 0.0), web_searchlight(0.5, 1.0),
-        web_altitude(c, 12.0), web_altitude_within(c, 12.0), web_signal(c, 12.0), web_second(c)]
+        web_altitude(c, 12.0), web_altitude_within(c, 12.0), web_signal(c, 12.0), web_second(c), web_through(0.12, c), web_suncream(30.0, c)]
     let _ = [web_car_starts(c), web_stale(c, 12.0)]
 }

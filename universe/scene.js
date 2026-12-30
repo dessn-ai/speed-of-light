@@ -3,7 +3,7 @@ import { makeSky } from './sky.js';
 import * as S from './shaders.js';
 import * as Land from './land.js';
 import { random } from './noise.js';
-import { CAR, WALL, SPOTS, pole } from './props.js';
+import { CAR, WALL, SPOTS, BENCH, pole } from './props.js';
 import { smooth, mix, clamp } from './gl.js';
 import { BEAM_FRAG, BEAM_OVER, lamps, onDuty, glowing } from './beam.js';
 import { SEEN, aberrate } from './relativity.js';
@@ -11,6 +11,7 @@ import { verges } from './slow.js';
 import * as F from './firework.js';
 import { makePhone } from './phone.js';
 import { makeDial } from './clock.js';
+import { makeGlasses } from './glasses.js';
 
 
 // Roughly how bright it is, so sixteen bits can hold both noon and midnight.
@@ -78,7 +79,7 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
   const pShadow = P(S.SURFACE_VERT, S.SHADOW_FRAG), pGrass = P(S.GRASS_VERT, S.GRASS_FRAG);
   const pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(S.SKY_VERT, S.SKY_FRAG);
   const pDown = P(G.FULLSCREEN, S.BLOOM_DOWN), pUp = P(G.FULLSCREEN, S.BLOOM_UP), pFinish = P(S.FINISH_VERT, S.FINISH_FRAG);
-  const phone = makePhone(gl, P, base), dial = makeDial(gl);
+  const phone = makePhone(gl, P, base), dial = makeDial(gl), sunglasses = makeGlasses(gl, P, S.SURFACE_VERT, S.LIGHT);
   // Programs only needed later (dusk, deploy, bubbles, night/fast stars) compile on demand.
   const getBubble = lazy(() => P(S.BUBBLE_VERT, S.BUBBLE_FRAG));
   const getStars = lazy(() => P(S.STARS_VERT, S.STARS_FRAG));
@@ -86,6 +87,7 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
   const getBeam = lazy(() => P(G.FULLSCREEN, BEAM_FRAG(S.LIGHT, S.NOISE, SEEN)));
   const getStar = lazy(() => P(F.STAR_VERT(S.EYES, SEEN), F.STAR_FRAG)), getTail = lazy(() => P(F.TAIL_VERT(S.EYES, SEEN), F.TAIL_FRAG));
   const getOver = lazy(() => P(G.FULLSCREEN, BEAM_OVER));
+  const getWorn = lazy(() => surface('#define WORN\n'));
 
   const buffer = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
   const attribute = (i, size, type, normalised, stride = 0, offset = 0, divisor = 0) => {
@@ -252,10 +254,11 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
     if (s.go) gl.enable(gl.SCISSOR_TEST);
     for (const [from, to, uGo] of passes) {
     gl.scissor(from, 0, to - from, s.h); gl.depthRange(0, 0.5);
-    const world = { ...common, ...screen, ...dial.print, uHands: s.props.find((p) => p.hands)?.hands ?? [0, 0, 0, 0, 0, 0], uSplit, uGo, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
+    const world = { ...common, ...screen, ...dial.print, ...sunglasses.uniforms(s.universes, things), uHands: s.props.find((p) => p.hands)?.hands ?? [0, 0, 0, 0, 0, 0], uSplit, uGo, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
     // Things that are only in one universe get cut off at the seam. Asking every pixel which one it is in costs a lot more.
     const edge = clamp(Math.ceil(uSplit - 0.5), 0, s.w); gl.enable(gl.SCISSOR_TEST);
-    for (const [program, wanted, a = from, b = to] of [[pStone, (p) => p.part === 'wall'], [phone.program, (p) => p.part === 'phone_screen'], [pDial, (p) => p.part === 'clock_face'], [pSurface, (p) => p.part !== 'wall' && p.part !== 'phone_screen' && p.part !== 'clock_face' && p.only === undefined], [pSurface, (p) => p.only === 0, from, Math.min(to, edge)], [pSurface, (p) => p.only === 1, Math.max(from, edge), to]]) { if (b <= a) continue; gl.scissor(a, 0, b - a, s.h); program.use().set(world); for (const p of things) if (!p.glass && wanted(p) && inView(p, uGo)) drawPart(program, p); }
+    const cloth = Math.hypot(...G.sub(s.eye, BENCH.towel)) < 4 ? getWorn() : null, under = cloth && (s.still || cloth.ready()) ? cloth : null; // what the sunglasses are standing on
+    for (const [program, wanted, a = from, b = to] of [[pStone, (p) => p.part === 'wall'], [phone.program, (p) => p.part === 'phone_screen'], [pDial, (p) => p.part === 'clock_face'], [pSurface, (p) => p.part !== 'wall' && p.part !== 'phone_screen' && p.part !== 'clock_face' && p.only === undefined && !(under && p.under)], [under, (p) => under && p.under], [pSurface, (p) => p.only === 0, from, Math.min(to, edge)], [pSurface, (p) => p.only === 1, Math.max(from, edge), to]]) { if (b <= a || !program) continue; gl.scissor(a, 0, b - a, s.h); program.use().set(world); for (const p of things) if (!p.glass && wanted(p) && inView(p, uGo)) drawPart(program, p); }
     if (s.go) gl.scissor(from, 0, to - from, s.h); else gl.disable(gl.SCISSOR_TEST);
     pNear.use().set(world); gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE);
@@ -285,7 +288,8 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
       }
     }
     gl.depthRange(0, 0.5); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); pSurface.use().set({ uView: view });
-    for (const p of things) if (p.glass && inView(p, uGo)) drawPart(pSurface, p);
+    for (const p of things) if (p.glass && !p.tinted && inView(p, uGo)) drawPart(pSurface, p);
+    for (const p of things) if (p.tinted && inView(p, uGo)) sunglasses.draw(world, (program) => drawPart(program, p));
     if (s.bubbles && overlook < 40) {
       const pBubble = getBubble();
       if (s.still || pBubble.ready()) {

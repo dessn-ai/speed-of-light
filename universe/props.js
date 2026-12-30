@@ -9,6 +9,7 @@ export const WALL = [-4.62, 60, -3.3], TOP = 60.746;
 export const CAR = { at: [4.7, 60, -8.4], turn: 0.42 };
 export const POLES = [[-0.35, 59.98, -6.4], [1.75, 59.98, -6.4]]; // one for each side of the seam
 export const SPOTS = { radio: [-2.62, TOP, -3.36], thermometer: [-2.02, TOP, -3.38], clock: [-1.76, TOP, -3.33], butterfly: [-1.5, TOP, -3.23], bubbles: [-1.06, TOP, -3.36], ring: [-0.74, TOP, -3.24], mug: [-0.36, TOP, -3.32], phone: [-0.373, TOP, -3.2438] };
+export const BENCH = { towel: [0.495, 60.4448, -8.3], sunglasses: [0.47, 60.4642, -8.205], suncream: [0.573, 60.4637, -8.19] };
 export const AIR = 20; // °C, and it is not going to change
 
 const turned = ([x, y, z], turn, s = 1, rx = 0, rz = 0) => place([x, y, z], turn, s, rx, rz);
@@ -30,6 +31,7 @@ const M = {
   clock: turned(SPOTS.clock, 0.05, 1, -0.131), // leaning back 7.5°, on its feet
   bubbles: turned(SPOTS.bubbles, 0.3),
   bench: turned([0.55, 60, -8.3], 0.06),
+  towel: turned(BENCH.towel, 0.05, 1, 0.031), sunglasses: turned(BENCH.sunglasses, 0.13, 1, 0.031), suncream: turned(BENCH.suncream, -0.16, 0.86, 0.031), // one plank is higher than the other
 };
 let hoodOpen = null, mercuryModel = null;
 
@@ -81,7 +83,7 @@ export function props(universes, { time, dark, parts, clocks = [time, time], eye
   const hands = universes.map((u, i) => angles(hour, official[i] - Math.hypot(...SPOTS.clock.map((x, n) => x - eye[n])) / u.c / u.second, u.second));
   add('clock', M.clock); add('clock_face', M.clock, { noShadow: true, hands: hands.flat() });
   ['clock_hour', 'clock_minute', 'clock_second'].forEach((p, n) => { for (const only of [0, 1]) add(p, hinged(M.clock, parts[p]?.pivot ?? [0, 0, 0], 0, -hands[only][n]), { only, noShadow: true }); });
-  add('bench', M.bench);
+  add('bench', M.bench, { under: true }); add('towel', M.towel, { under: true }); add('suncream', M.suncream); add('sunglasses', M.sunglasses); add('sunglasses_lenses', M.sunglasses, { glass: true, tinted: true, noShadow: true, bothSides: true });
   return out;
 }
 
@@ -110,5 +112,6 @@ export function pole() {
 export const POINTS = [
   { id: 'car', at: [4.6, 60.75, -8.3], size: 1.5 }, ...POLES.map(([x, y, z]) => ({ id: 'metre', at: [x, 60.7, z], size: 0.35 })), { id: 'radio', at: [-2.61, 60.81, -3.36], size: 0.11 }, { id: 'mercury', at: [-2.02, 60.86, -3.38], size: 0.11 },
   { id: 'butterfly', at: [-1.5, 60.76, -3.23], size: 0.07 }, { id: 'bubble', at: WAND, size: 0.07 }, { id: 'clock', at: [-1.759, 60.8, -3.309], size: 0.06 }, { id: 'gold', at: [-0.74, 60.78, -3.24], size: 0.05 }, { id: 'phone', at: [-0.375, 60.78, -3.25], size: 0.08 },
+  { id: 'suncream', at: [0.52, 60.5, -8.23], size: 0.13 },
   { id: 'lighthouse', at: [LAMP[0], LAMP[1] - 8, LAMP[2]], size: 9 }, { id: 'mountains', at: [12500, 1500, -27000], size: 3200 },
 ];
