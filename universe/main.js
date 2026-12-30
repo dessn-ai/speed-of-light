@@ -2,7 +2,7 @@ import { context, clamp, mix, smooth } from './gl.js';
 import { makeScene, daylight } from './scene.js';
 import { rewrite } from './light.js';
 import { sunAt, moonAt, sphereAt } from './almanac.js';
-import { props, bubbles } from './props.js';
+import { props, bubbles, POINTS } from './props.js';
 import { issues, HOME, NORMAL } from './issues.js';
 import { makeDeploy } from './deploy.js';
 
@@ -60,12 +60,12 @@ function label() {
 // ---- known issues ----
 
 // Everything an issue might want to know before it makes a claim.
-function view() {
+function facts() {
   const before = light.at(light.c), after = light.at(light.c * state.k), name = named(state.k);
   return { before, after, name, light, scene, k: state.k, fast: state.k > 1, same: name === 'c', up: sunAt(state.hour)[1] };
 }
 const say = (part, v) => typeof part === 'function' ? part(v) : part;
-function tell(issue, v = view()) {
+function tell(issue, v = facts()) {
   const n = $('note'), [a, b] = issue.numbers(v), [dt1, dd1, dt2, dd2] = n.querySelector('dl').children;
   n.querySelector('h2').textContent = say(issue.title, v.same ? { ...v, ...blood } : v);
   dt1.textContent = `${issue.label}`; dt2.textContent = v.name === 'c' ? 'Also c' : `In ${v.name === 'Faster' || v.name === 'Slower' ? 'this one' : v.name}`; dd1.textContent = a; dd2.textContent = b;
@@ -73,7 +73,7 @@ function tell(issue, v = view()) {
 }
 let blood; // what the issues are called when there are none
 function tally() {
-  const v = view(); $('count').textContent = v.same ? 0 : issues.length;
+  const v = facts(); $('count').textContent = v.same ? 0 : issues.length;
   for (const b of $('list').querySelectorAll('button')) {
     const issue = issues.find((i) => i.id === b.dataset.id);
     b.firstChild.textContent = say(issue.title, v.same ? { ...v, ...blood } : { ...v, up: sunAt(issue.hour)[1] }); b.lastChild.textContent = v.same ? NORMAL.status : say(issue.status, v);
@@ -114,15 +114,35 @@ function controls() {
   for (const t of ['pointerup', 'pointercancel']) seam.addEventListener(t, () => { from = null; seam.classList.remove('held'); });
   seam.addEventListener('keydown', (e) => { const d = { ArrowLeft: -0.02, ArrowRight: 0.02, Home: -1, End: 1 }[e.key]; if (d) { state.split = clamp(state.split + d, 0.02, 0.98); goal.split = null; label(); e.preventDefault(); } });
 
-  let look = null;
-  view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); look = [e.clientX, e.clientY, state.camera.yaw, state.camera.pitch]; goal.camera = null; });
+  // Pointing at things. The nearest small thing wins, because the big things are behind it.
+  const find = (e) => {
+    if (deploy.on) return null; const c = state.camera, yaw = c.yaw * DEG, pitch = c.pitch * DEG, f = innerHeight / 2 / Math.tan(c.fov * wide() * DEG / 2); let best = null;
+    const sun = sunAt(state.hour), all = [...POINTS, { id: sun[1] < 0.12 ? 'sunset' : 'sun', at: [c.x + sun[0] * 1e6, c.y + sun[1] * 1e6, c.z + sun[2] * 1e6], size: 1e4 }];
+    for (const p of all) {
+      if (p.id === state.issue?.id) continue;
+      const [x, y, z] = [p.at[0] - c.x, p.at[1] - c.y, p.at[2] - c.z], ahead = x * Math.sin(yaw) - z * Math.cos(yaw), right = x * Math.cos(yaw) + z * Math.sin(yaw);
+      const deep = ahead * Math.cos(pitch) + y * Math.sin(pitch), up = y * Math.cos(pitch) - ahead * Math.sin(pitch); if (deep < 0.05) continue;
+      const px = innerWidth / 2 + right / deep * f, py = innerHeight / 2 - up / deep * f, r = Math.max(e.pointerType === 'touch' ? 26 : 18, p.size / deep * f), d = Math.hypot(e.clientX - px, e.clientY - py);
+      if (d < r && (!best || r < best.r)) best = { id: p.id, px, py, r };
+    }
+    return best;
+  };
+  const point = (e) => {
+    const hit = e && find(e), tip = $('tip'); view.style.cursor = hit ? 'pointer' : ''; tip.hidden = !hit;
+    if (hit) { tip.textContent = say(issues.find((i) => i.id === hit.id).title, facts()); tip.style.transform = `translate(${clamp(hit.px, 110, innerWidth - 110)}px, ${Math.max(70, hit.py - Math.min(hit.r, 120) - 12)}px) translate(-50%, -100%)`; }
+  };
+  let look = null, tapping = true;
+  view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); look = [e.clientX, e.clientY, state.camera.yaw, state.camera.pitch]; tapping = true; });
   view.addEventListener('pointermove', (e) => {
-    if (!look) return; const perPixel = state.camera.fov / innerHeight, near = state.issue?.camera.limit ?? [58, 34];
+    if (!look) { if (e.pointerType !== 'touch') point(e); return; }
+    if (tapping && Math.hypot(e.clientX - look[0], e.clientY - look[1]) < 5) return; if (tapping) { tapping = false; goal.camera = null; point(null); look = [e.clientX, e.clientY, state.camera.yaw, state.camera.pitch]; }
+    const perPixel = state.camera.fov / innerHeight, near = state.issue?.camera.limit ?? [58, 34];
     const centre = state.issue ? framing(state.issue) : home();
     state.camera.yaw = clamp(look[2] - (e.clientX - look[0]) * perPixel, centre.yaw - near[0], centre.yaw + near[0]);
     state.camera.pitch = clamp(look[3] + (e.clientY - look[1]) * perPixel, centre.pitch - near[1] * 0.7, centre.pitch + near[1] * 1.8);
   });
-  for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, () => { look = null; });
+  view.addEventListener('pointerup', (e) => { const hit = look && tapping && find(e); look = null; if (hit) { point(null); open(issues.find((i) => i.id === hit.id)); } });
+  view.addEventListener('pointercancel', () => { look = null; }); view.addEventListener('pointerleave', () => point(null));
   view.addEventListener('wheel', (e) => { goal.camera = null; state.camera.fov = clamp(state.camera.fov * Math.exp(e.deltaY * 0.0012), 8, 62); e.preventDefault(); }, { passive: false });
 
   $('speed').addEventListener('input', (e) => {

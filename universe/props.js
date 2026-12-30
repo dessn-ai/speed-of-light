@@ -58,3 +58,10 @@ export function bubbles(time) {
   }
   return out;
 }
+
+// Things you can point at: which issue they are about, where they are and how big, in metres.
+export const POINTS = [
+  { id: 'car', at: [4.6, 60.75, -8.3], size: 1.5 }, { id: 'radio', at: [-2.61, 60.81, -3.36], size: 0.11 }, { id: 'mercury', at: [-2.02, 60.86, -3.38], size: 0.11 },
+  { id: 'butterfly', at: [-1.5, 60.76, -3.23], size: 0.07 }, { id: 'bubble', at: WAND, size: 0.07 }, { id: 'gold', at: [-0.74, 60.78, -3.24], size: 0.05 },
+  { id: 'mountains', at: [12500, 1500, -27000], size: 3200 },
+];
