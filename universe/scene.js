@@ -7,6 +7,7 @@ import { CAR, WALL, SPOTS, BENCH, pole } from './props.js';
 import { smooth, mix, clamp } from './gl.js';
 import { BEAM_FRAG, BEAM_OVER, lamps, onDuty, glowing } from './beam.js';
 import { SEEN, aberrate } from './relativity.js';
+import { unfold } from './parcel.js';
 import { verges } from './slow.js';
 import * as F from './firework.js';
 import { makePhone } from './phone.js';
@@ -43,10 +44,12 @@ function trust(gl) {
 
 // Start fetches and terrain workers before WebGL2 context creation so startup work overlaps.
 export function preload(base = '') {
-  const worldReq = Promise.all([
-    fetch(`${base}world.json`).then((r) => r.ok ? r.json() : null).catch(() => null),
-    fetch(`${base}world.bin`, { priority: 'low' }).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null),
+  const parcel = (how) => Promise.all([
+    fetch(`${base}parcel.json`, how).then((r) => r.ok ? r.json() : null).catch(() => null),
+    fetch(`${base}parcel.bin`, { ...how, priority: 'low' }).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null),
   ]);
+  // If the label is for a different parcel, one of them is from last week.
+  const worldReq = parcel().then((got) => got[0] && got[1] && got[0].sent !== got[1].byteLength ? parcel({ cache: 'reload' }) : got).then(async ([json, bin]) => json && bin && [json, await runWorker({ task: 'parcel', json, bin }, () => unfold(json, bin))]).catch(() => null);
   const starsReq = fetch(`${base}stars.bin`, { priority: 'low' }).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null);
   const grassCount = matchMedia('(pointer: coarse)').matches ? 26000 : 70000;
   const runWorker = (msg, fallback) => {
@@ -134,8 +137,8 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
 
   // Things people made. Absent until the file arrives, which on a train can be a while after the sea does.
   const parts = {}; let models = null;
-  const unpack = ([json, bin]) => {
-    if (!json || !bin) return null; const drawn = Promise.all([phone.load(), dial.load()]);
+  const unpack = (got) => {
+    if (!got) return null; const [json, bin] = got, drawn = Promise.all([phone.load(), dial.load()]);
     const list = Object.values(json.parts ?? json); for (const p of list) parts[p.name] = p;
     const split = json.vertexBytes; models = { bin: buffer(new Uint8Array(bin, 0, split)), index: buffer(new Uint8Array(bin, split), gl.ELEMENT_ARRAY_BUFFER) };
     for (const p of list) p.indexOffset -= split;
