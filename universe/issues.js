@@ -89,12 +89,12 @@ export const issues = [
   {
     id: 'firework', late: true, fire: true, camera: { ...CRANE, aim: LAMP, wide: 0.86 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
     title: ({ after, seen }) => after.c > 1e6 ? 'The firework is on time' : !seen ? 'The firework is late' : `The ${seen.name} firework is ${after.c > 600 ? `mostly ${seen.name}` : 'every colour'}`,
-    label: ({ after, seen }) => seen && after.c < 1e6 ? 'Its stars set off at' : 'Light gets here in', numbers: ({ light, before, after, seen }) => [before, after].map((u) => seen && after.c < 1e6 ? share(light.cycling(150, u.c)) : `${brief(light.latency(620, u.c))}\u00a0s`),
+    label: ({ after, seen }) => seen && after.c < 1e6 ? 'Its stars set off at' : 'Light gets here in', numbers: ({ light, before, after, seen }) => [before, after].map((u) => seen && after.c < 1e6 ? share(light.cycling(150, u.c)) : `${brief(light.latency(470, u.c))}\u00a0s`),
     why: ({ k, after, seen }) => after.c > 1e6 ? 'It looks the same on both sides, and it happens when you press the button.' : !seen ? `It went off on both sides at once. ${after.c > 343 ? 'The light on the right is still on its way.' : `We mocked the air, so sound still does 343\u00a0m/s. Light does ${speed(k).replace(' m/s', '')}.`}` : after.c > 600 ? 'The stars coming at you look slightly less red, and the ones leaving slightly more. You’d need slower light to notice.' : `Every star in it burns the same ${seen.name}. The ones coming at you look bluer, and some leave the visible range altogether. They go back to ${seen.name} as they slow down.`,
     status: ({ after, seen }) => after.c > 1e6 ? 'Needs slower light' : !seen ? 'In transit' : after.c > 600 ? 'Within tolerance' : `It was ${seen.name} when it left`,
   },
   {
-    id: 'gold', camera: { x: -0.735, y: 60.93, z: -3.02, target: [-0.74, 60.774, -3.24], fov: 17, near: 0.03, limit: [40, 16] }, hour: 13.6, anchor: [0.62, 0.47],
+    id: 'gold', camera: { x: -0.735, y: 60.93, z: -3.02, target: [-0.744, 60.774, -3.24], fov: 17, near: 0.03, limit: [40, 16] }, hour: 13.6, anchor: [0.62, 0.47],
     title: ({ after }) => after.goldEdge > 2.55 ? 'The gold looks cheap' : after.goldEdge > 2.3 ? 'The gold is fine for now' : 'The gold is turning into copper',
     label: 'Gold is', numbers: ({ before, after }) => [gold(before.goldEdge), gold(after.goldEdge)],
     why: ({ fast, after }) => `Gold is yellow because its electrons are fast enough, compared with light, for relativity to matter. ${after.goldEdge > 2.3 && after.goldEdge < 2.55 ? 'They still are.' : fast ? 'Light has pulled ahead, so now it reflects nearly every colour, like silver, which costs less.' : 'Light has slowed down, so it matters more.'}`,
@@ -145,7 +145,7 @@ export const issues = [
     id: 'loophole', late: true, camera: { ...CRANE, pitch: CRANE.pitch + 3, fov: 50, aim: LAMP }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
     title: ({ after }) => SWEEP > after.c ? 'Something is faster than light' : 'Nothing is faster than light',
     label: 'Beam sweeps past at', numbers: ({ before, after }) => [before, after].map((u) => { const r = SWEEP / u.c; return `${r < 0.001 ? r.toFixed(6) : r < 10 ? r.toFixed(2) : Math.round(r)}\u00a0c`; }),
-    why: ({ after }) => `A kilometre out, the beam goes by at ${Math.round(SWEEP)} metres a second. ${SWEEP > after.c ? 'That’s faster than its own light. It’s allowed, because nothing is moving sideways.' : 'Slow light down and the beam will overtake it, which turns out to be allowed.'}`,
+    why: ({ after }) => `A kilometre out, the beam goes by at ${Math.round(SWEEP)} metres a second. ${SWEEP > after.c ? 'That’s faster than its own light. It’s allowed, because each bit of light is only going outwards.' : 'Slow light down and the beam will overtake it, which turns out to be allowed.'}`,
     status: ({ after }) => SWEEP > after.c ? 'Loophole' : 'For now',
   },
   {

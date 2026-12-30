@@ -55,7 +55,7 @@ The sky is [Hillaire's](https://sebh.github.io/publications/egsr2020.pdf), with 
 - Satellite clocks are atomic, mostly rubidium, and would be running about 3.5 times slow. We assumed someone reset them, and that the phone's own radio retuned itself.
 - The clock on the wall is caesium, by radio, and runs 4 times slow, give or take 2%. Its motor is also π times weaker and its aerial is tuned to the wrong place. We assumed it managed.
 - Between 0.4× and 0.016× the mocks fade in, so nothing about atoms there should be quoted.
-- If c changed everywhere at once, the light already on its way would change speed too. When you deploy, ours keeps the version it left with.
+- If c changed everywhere at once, the light already on its way would change speed too. When you deploy, ours keeps the version it left with. When you move the slider, it doesn't.
 - Changing the speed of light would also change the Sun. We kept it the same size and temperature.
 - Lead, gold and mercury come from other people's calculations [with](../downstream.blood) and [without](../observer.blood) relativity. We drew a line between the two.
 

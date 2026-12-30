@@ -28,7 +28,7 @@ export const speed = (k) => k * C < 1000 ? `${Number((k * C).toPrecision(3))} m/
 // Looking down from the overlook a beam is a line, whatever shape it is. So go up.
 const UP = [62, 480, 420];
 export const CRANE = { x: UP[0], y: UP[1], z: UP[2], yaw: Math.atan2(LAMP[0] - UP[0], UP[2] - LAMP[2]) / DEG, pitch: -26, fov: 58, near: 4 };
-export const DUSK = 18.75, OUTING = 18.6;
+export const DUSK = 18.75, OUTING = 18.45;
 export const rise = (k) => smooth(410, 250, toSlider(k));
 // Phones look further down, because the bottom half of a phone is controls.
 export const between = (home, k, upright) => { const t = rise(k), o = {}, to = { ...CRANE, pitch: CRANE.pitch - (upright ? 8 : 0) }; for (const key in home) o[key] = mix(home[key], to[key], t); return o; };
@@ -99,10 +99,10 @@ export const squint = (go, forward) => { if (!go) return 1; const v = Math.hypot
 
 const seconds = (t) => t < 90 ? `${Math.round(t)} seconds` : `${Math.floor(t / 60)}m ${String(Math.round(t % 60)).padStart(2, '0')}s`;
 export const reading = (b) => [seconds(b.mine), seconds(b.theirs)];
-export function rideCaption(b, light, k) {
+export function rideCaption(b, light, k, soon = k) {
   const v = light.cycling(b.effort, light.c * k), g = 1 / Math.sqrt(1 - v * v);
   if (b.arrived) return b.theirs - b.mine > 1 ? `That took you ${seconds(b.mine)}. The clocks along the road say ${seconds(b.theirs)}.` : `That took ${seconds(b.mine)}, and everybody agrees.`;
-  return v < 1e-3 ? b.pedalling && b.effort < 7 ? 'You’ve set off.' : 'You are not doing a noticeable fraction of the speed of light.' : `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.`;
+  return v < 1e-3 ? b.pedalling && b.effort < 7 ? `Light does ${speed(soon)} here. You usually do eight.` : 'You are not doing a noticeable fraction of the speed of light.' : `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. ${g < 1.095 || LENGTH() - b.s < 8 ? `Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.` : `The lighthouse is ${Math.round((LENGTH() - b.s) / 5) * 5} metres away, or ${Math.round((LENGTH() - b.s) / 5) * 5 / g < 10 ? Math.round((LENGTH() - b.s) / g) : Math.round(Math.round((LENGTH() - b.s) / 5) * 5 / g)} if you’re on a bicycle.`}`;
 }
 // Standing back a little, so the car is on the right and its lights have somewhere to go.
 export const LAMPLIGHT = { x: 0.9, y: 62.5, z: 1.4, yaw: -13, pitch: -11, fov: 58, near: 0.25 };
