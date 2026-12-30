@@ -21,7 +21,7 @@ let introduce, light, scene, gl, deploy, dazzled = null;
 const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]], bangs: [], fired: 0 };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const eye = () => [state.camera.x, state.camera.y, state.camera.z];
-const upright = () => innerWidth < innerHeight * 0.8, sideways = () => !upright() && (innerHeight <= 480 || innerWidth <= 1060), wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
+const upright = () => innerWidth < innerHeight * 0.95, sideways = () => !upright() && (innerHeight <= 480 || innerWidth <= 1060), wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
 // On a phone, stand a little further round, or nobody sees the car.
 const overlook = () => ({ ...HOME, yaw: upright() ? 13 : HOME.yaw });
 const home = (k = goal.k ?? state.k) => Slow.between(overlook(), k, upright());
