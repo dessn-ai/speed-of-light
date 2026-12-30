@@ -82,7 +82,7 @@ function tally() {
 function open(issue) {
   if (!state.issue) state.was = goal.hour ?? state.hour; // it will be this time again
   state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue);
-  goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.anchor?.[0] ?? issue.split ?? 0.5;
+  ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   if (issue.k) goal.k = issue.k(light);
   for (const b of $('list').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.id === issue.id);
   if (innerWidth < 900) toggle(false);
@@ -167,7 +167,14 @@ function controls() {
 
 // ---- time ----
 
-let quality = Math.min(devicePixelRatio || 1, 2), slow = 0, quick = 0, last = 0;
+const SHARPEST = Math.min(devicePixelRatio || 1, 2);
+let quality = Math.min(SHARPEST, 1.5), ceiling = SHARPEST, late = -30, steady = 0, last = 0;
+// Smooth first, sharp second. Tries for more when things are going well, and remembers how that went.
+function pace(dt) {
+  if (dt > 0.0195) { late += dt > 0.03 ? 2 : 1; steady = 0; } else { late -= late > 0 ? 0.5 : 0; steady += dt; }
+  if (late > 14 && quality > 0.6) { ceiling = quality * 0.97; quality = Math.max(0.6, quality * 0.85); late = steady = 0; }
+  if (steady > 3 && quality * 1.1 < ceiling * 1.02) { quality = Math.min(SHARPEST, quality * 1.1); steady = 0; }
+}
 function ease(dt) { // glide everything towards where it was asked to go
   const f = still ? 1 : 1 - Math.exp(-dt * 3.4); let moved = false;
   for (const key of ['k', 'hour', 'split']) if (goal[key] !== null) {
@@ -181,9 +188,7 @@ function ease(dt) { // glide everything towards where it was asked to go
 }
 export function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; ease(dt); if (!still) state.t += dt; if (deploy.on) deploy.tick(dt);
-  // Aim for a smooth picture first and a sharp one second.
-  if (dt > 0.026) { if (++slow > 18 && quality > 0.6) { quality = Math.max(0.6, quality * 0.84); slow = 0; } quick = 0; }
-  else { slow = Math.max(0, slow - 1); if (dt < 0.0125 && ++quick > 240 && quality < Math.min(devicePixelRatio, 2)) { quality = Math.min(devicePixelRatio, 2, quality * 1.12); quick = 0; } }
+  pace(dt);
   render(); requestAnimationFrame(frame);
 }
 function render() {
