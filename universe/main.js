@@ -20,7 +20,7 @@ const grouped = (x) => Math.round(x).toLocaleString('en-US');
 const times = (k) => `${k < 10 ? k.toFixed(2) : k < 1000 ? k.toFixed(1) : grouped(Number(k.toPrecision(3)))}×`;
 
 let tour = () => {}, race = () => {}, touring = null, light, scene, gl, deploy, dazzled = null;
-const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], official: Clock.ARRIVED, look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]], bangs: [], fired: 0 };
+const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], official: Clock.ARRIVED, look: [0, 0], between: 0.5, timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]], bangs: [], fired: 0 };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const eye = () => [state.camera.x, state.camera.y, state.camera.z];
 const upright = () => innerWidth < innerHeight * 0.95, sideways = () => !upright() && (innerHeight <= 480 || innerWidth <= 1060), wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
@@ -29,6 +29,7 @@ const overlook = () => ({ ...HOME, ...(upright() ? { yaw: 13.5, z: 1.3, y: 61.7 
 const home = (k = goal.k ?? state.k) => Slow.between(overlook(), k, upright());
 // Where to stand and look for an issue, so that the thing itself is not behind the note about it.
 const ahead = () => [0, upright() ? state.issue ? -11 : -5 : 0]; // where to look from a bicycle
+const riding = () => bike.camera(state.look, light, state.k, Math.atan((state.between * 2 - 1) * Math.tan(Slow.RIDE * wide() * DEG / 2) * innerWidth / innerHeight) / DEG);
 function framing(issue) {
   const { target: fixed, aim, wide: wider = 1, limit, ...rest } = issue.camera, cam = { ...HOME, ...rest }, tall = upright(), target = fixed ?? (tall || sideways() ? aim : null);
   if (tall) cam.fov *= wider;
@@ -113,7 +114,7 @@ function open(issue) {
   ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.44 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
   hush(); if (issue.fire) { state.fired = 0; setTimeout(() => { if (state.issue === issue) celebrate(); }, still ? 0 : 900); }
-  if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.look = ahead(); goal.camera = bike.camera(state.look); }
+  if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.between = goal.split; state.look = ahead(); goal.camera = riding(); }
   for (const b of $('list').querySelectorAll('[data-id]')) b.setAttribute('aria-current', b.dataset.id === issue.id);
   toggle(false); touring = null; // they've got the idea
 }
@@ -210,11 +211,15 @@ function controls() {
   };
   // The tip of the beam on the left, and a bit of light trying to get somewhere on the right. One of them is faster.
   const tags = ['', ''].map(() => { const t = document.createElement('span'); t.className = 'tag'; t.hidden = true; document.body.append(t); return t; });
-  const pin = (tag, at, right, text) => {
-    const p = at && onScreen({ at }, 0), seam = state.split * innerWidth, floor = upright() ? $('note').getBoundingClientRect().top : innerHeight * 0.8, ok = p && p.py > 60 && p.py < floor && (right ? p.px > seam && p.px < innerWidth : p.px < seam && p.px > 0);
-    tag.hidden = !ok; if (!ok) return; if (tag.textContent !== text) tag.textContent = text; tag.style.transform = `translate(${p.px}px, ${p.py}px)`;
+  const pin = (tag, at, right, text, back = false) => {
+    const p = at && onScreen({ at }, 0), seam = state.split * innerWidth, floor = upright() && state.issue ? $('note').getBoundingClientRect().top : innerHeight * 0.8, ok = p && p.py > (!bike.on ? 60 : upright() ? 124 : 150) && p.py < floor && (right ? p.px > seam && p.px < innerWidth : p.px < seam && p.px > 0);
+    tag.hidden = !ok; if (!ok) return; if (tag.textContent !== text) tag.textContent = text; tag.style.transform = `translate(${p.px}px, ${p.py}px)${back ? ' translate(calc(-100% - 32px))' : ''}`;
   };
   race = () => {
+    if (bike.on) { // and on a bicycle, two lighthouses, of which there is one
+      const { far, tops, times } = bike.pair(light, state.k), show = times > 1.6 && far > 45 && !goal.camera;
+      pin(tags[0], show && tops[0], false, 'Lighthouse', true); return pin(tags[1], show && tops[1], true, 'Same lighthouse');
+    }
     const c = light.c * state.k; if (state.issue?.id !== 'loophole' || still || goal.camera) return tags.forEach((t) => { t.hidden = true; });
     const out = (r, a) => [LAMP[0] + Math.sin(a) * r, LAMP[1], LAMP[2] - Math.cos(a) * r], far = (p) => Math.hypot(...p.map((v, i) => v - eye()[i]));
     const a = SPIN * (state.clocks[0] + 5), tip = [a, a + Math.PI].map((x) => out(REACH, x)).sort((p, q) => far(q) - far(p))[0]; pin(tags[0], tip, false, `Beam, ${Math.round(REACH * SPIN)} m/s`);
@@ -251,7 +256,7 @@ function controls() {
   }
   $('cycle').onclick = () => {
     if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride); else { state.lent = null; if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : undefined); hush(); if (state.timeless) { state.day ??= goal.hour ?? state.hour; goal.hour = Slow.OUTING; } else if (sunAt(goal.hour ?? state.hour)[1] < -0.1) goal.hour = Slow.OUTING; // it's no fun if you can't see where you're going
-      state.look = ahead(); goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; const k = goal.k ?? state.k; if (k * light.c > 12) { state.walking = k; goal.k = Slow.TICKS[0][1]; } }
+      goal.split = state.between = upright() ? 0.5 : 0.44; state.look = ahead(); goal.camera = riding(); const k = goal.k ?? state.k; if (k * light.c > 12) { state.walking = k; goal.k = Slow.TICKS[0][1]; } }
     label();
   };
   $('firework').onclick = celebrate;
@@ -309,7 +314,7 @@ function ease(dt) { // glide everything towards where it was asked to go
 export function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; state.dt = dt; ease(dt); if (!still) state.t += dt;
   const moved = bike.on && !goal.camera ? bike.ride(dt, light, state.k, still) : [dt, dt]; if (!still) { state.clocks = state.clocks.map((t, i) => t + moved[i]); clockwork(moved); }
-  if (bike.on) { (goal.camera ? goal : state).camera = bike.camera(state.look); if (!goal.camera && state.drift) for (const key in state.drift) state.camera[key] += state.drift[key] *= Math.exp(-dt * 3.4); if (still || Math.floor(state.t * 5) !== Math.floor((state.t - dt) * 5)) label(); }
+  if (bike.on) { (goal.camera ? goal : state).camera = riding(); if (!goal.camera && state.drift) for (const key in state.drift) state.camera[key] += state.drift[key] *= Math.exp(-dt * 3.4); if (still || Math.floor(state.t * 5) !== Math.floor((state.t - dt) * 5)) label(); }
   if (state.bangs.length && Math.floor(state.t * 4) !== Math.floor((state.t - dt) * 4)) label();
   if (deploy.on) deploy.tick(dt);
   tour(); race(); pace(dt);

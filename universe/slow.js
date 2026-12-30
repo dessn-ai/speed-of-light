@@ -3,7 +3,7 @@ import { clamp, mix, smooth } from './gl.js';
 import { height } from './land.js';
 import { fbm, random } from './noise.js';
 import { LAMP } from './beam.js';
-import { boost } from './relativity.js';
+import { aberrate, boost } from './relativity.js';
 
 const C = 299792458, DEG = Math.PI / 180;
 
@@ -34,8 +34,9 @@ export const rise = (k) => smooth(410, 250, toSlider(k));
 export const between = (home, k, upright) => { const t = rise(k), o = {}, to = { ...CRANE, pitch: CRANE.pitch - (upright ? 8 : 0) }; for (const key in home) o[key] = mix(home[key], to[key], t); return o; };
 
 // ---- the bicycle ----
-// Along the cliff to the lighthouse, 250 metres. There is no fence.
-const POINTS = [[-12, -5], [-26, -9], [-40, -15], [-51, -26], [-57, -42], [-61, -61], [-64, -84], [-67, -112], [-68, -140], [-73, -166], [-79, -194], [-83, -222], [-88, -250]];
+// Along the cliff to the lighthouse, 250 metres. There is no fence. The lighthouse is always eight degrees to the left of
+// where you're going, because then the one that's there and the one you can see don't get in each other's way.
+const POINTS = [[-12, -5], [-26, -9], [-40, -15], [-51, -26], [-57, -42], [-57.5, -62], [-58.3, -82], [-59.9, -110], [-61.8, -135], [-64.6, -161.7], [-68.2, -187], [-72.5, -211], [-77.5, -233], [-82.5, -249]];
 const curve = (p, q, r, s, t) => 0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t ** 3);
 let road = null;
 export function path() {
@@ -73,6 +74,7 @@ export function verges(count) {
 
 // You pedal the way you always do, and it always feels like eight metres a second: by your own watch, that is the
 // road you cover, in either universe. By anyone else's you are only ever approaching c, and your watch is slow.
+export const RIDE = 46; // degrees
 const EFFORT = 8, SETOFF = 62; // from the first place you can see where you're going
 export function bicycle() {
   const b = { on: false, pedalling: false, s: 0, effort: 0, mine: 0, theirs: 0, arrived: false };
@@ -90,7 +92,17 @@ export function bicycle() {
       if (left < 0.3) { b.arrived = true; b.pedalling = false; b.effort = 0; }
       return [dt, dt * g];
     },
-    camera(look) { const p = where(b.s), h = heading(b.s); return { ...p, yaw: Math.atan2(h[0], -h[2]) / DEG + look[0], pitch: clamp(Math.asin(h[1]) / DEG * 0.6 - 3 + look[1], -60, 60), fov: 58, near: 0.25 }; },
+    // Where the lighthouse is, where it looks, and how many times further away it looks.
+    pair(light, k) {
+      const p = where(b.s), to = [LAMP[0] - p.x, 0, LAMP[2] - p.z], far = Math.hypot(...to), n = to.map((x) => x / far), h = heading(b.s), v = light.cycling(b.effort, light.c * k), go = h.map((x) => x * v), seen = aberrate(n, go);
+      const up = [LAMP[0] - p.x, LAMP[1] - p.y, LAMP[2] - p.z], way = Math.hypot(...up), at = (d) => [p.x + d[0] * way, p.y + d[1] * way, p.z + d[2] * way], top = up.map((x) => x / way); // and where to point at it
+      return { far, n, seen, tops: [at(top), at(aberrate(top, direction(b.s).map((x) => x * v)))], times: (1 + n[0] * go[0] + n[2] * go[2]) / Math.sqrt(1 - v * v) };
+    },
+    // The seam goes between the two of them. When you stop, that's down the middle of it.
+    camera(look, light, k, seam) {
+      const p = where(b.s), h = heading(b.s), { far, n, seen, times } = b.pair(light, k), [a, z] = [n, seen].map((d) => Math.atan2(d[0], -d[2]) / DEG), half = Math.atan(3 / far) / DEG;
+      return { ...p, yaw: (a + half + z - half / times) / 2 - seam + look[0], pitch: clamp(Math.asin(h[1]) / DEG * 0.35 - 3.5 + look[1], -60, 60), fov: RIDE, near: 0.25 };
+    },
     velocity(light, k) { const v = light.cycling(b.effort, light.c * k); return v > 1e-3 ? direction(b.s).map((x) => x * v) : null; },
   });
 }
@@ -103,7 +115,9 @@ export function rideCaption(b, light, k, soon = k) {
   const v = light.cycling(b.effort, light.c * k), g = 1 / Math.sqrt(1 - v * v);
   if (b.arrived) return b.theirs - b.mine > 1 ? `That took you ${seconds(b.mine)}. The clocks along the road say ${seconds(b.theirs)}.` : `That took ${seconds(b.mine)}, and everybody agrees.`;
   if (!b.pedalling && v < 0.12 && b.mine > 4 && light.c * k < 40) return 'You’ve stopped. The lighthouse was this close the whole time.';
-  return v < 1e-3 ? b.pedalling && b.effort < 7 ? `Light does ${speed(soon)} here. You usually do eight.` : 'You are not doing a noticeable fraction of the speed of light.' : `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. ${g < 1.095 || LENGTH() - b.s < 8 ? `Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.` : `The lighthouse is ${Math.round((LENGTH() - b.s) / 5) * 5} metres away, or ${Math.round((LENGTH() - b.s) / 5) * 5 / g < 10 ? Math.round((LENGTH() - b.s) / g) : Math.round(Math.round((LENGTH() - b.s) / 5) * 5 / g)} if you’re on a bicycle.`}`;
+  if (v < 1e-3) return b.pedalling && b.effort < 7 ? `Light does ${speed(soon)} here. You usually do eight.` : 'You are not doing a noticeable fraction of the speed of light.';
+  const { far, times } = b.pair(light, k), metres = Math.round(far / 5) * 5;
+  return `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. ${times < 1.6 || far < 40 ? `Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.` : `The lighthouse is ${metres} metres away and looks like ${Math.round(metres * times / 10) * 10}.`}`;
 }
 // Standing back a little, so the car is on the right and its lights have somewhere to go.
 export const LAMPLIGHT = { x: 0.9, y: 62.5, z: 1.4, yaw: -13, pitch: -11, fov: 58, near: 0.25 };
