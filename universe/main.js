@@ -55,11 +55,13 @@ function named(k) {
 }
 
 let tallied = null, plus = 0;
+const resting = () => !still && bike.on && bike.arrived && bike.rest < 2; // you were about to press “Stop pedalling”, and it's just turned into something else
 function label() {
   const c = light.c * state.k, name = named(state.k);
   $('nameA').textContent = `c${plus ? '++' : ''}`; $('speedA').textContent = `${grouped(light.c + plus)} m/s`;
   $('nameB').textContent = name; $('speedB').textContent = state.issue?.official ? `${grouped(c / light.metre(c))} m/s` : c < 1e6 ? Slow.speed(state.k) : `${grouped(c)} m/s`;
   $('speedOut').textContent = state.issue?.official ? times(c / light.metre(c) / light.c) : state.k < 0.01 ? Slow.speed(state.k) : times(state.k); document.body.classList.toggle('slow', state.k < Slow.MOCKED); document.body.classList.toggle('riding', bike.on);
+  $('cycle').classList.toggle('resting', resting());
   $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? bike.dusk || state.issue ? 'Go again' : 'Go again at dusk' : 'Keep going' : state.k >= Slow.MOCKED ? 'Go cycling' : innerWidth > 720 ? 'Cycle' : 'Bicycle'; $('cycle').lastChild.hidden = bike.on || state.k >= Slow.MOCKED; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
   const same = name === 'c'; $('nameB').classList.toggle('source', name === 'Blood'); $('nameB').title = name === 'Blood' ? 'See what we changed' : '';
   const news = state.k < Slow.MOCKED && !bike.on && Firework.news(state.bangs, state.clocks[1], eye(), c).now;
@@ -259,6 +261,7 @@ function controls() {
     b.onclick = () => { goal.k = k; state.lent = null; follow(); }; $('ticks').append(b);
   }
   $('cycle').onclick = () => {
+    if (resting()) return;
     if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride, state.issue?.dusk); else { const dusk = bike.arrived; /* you've seen it in daylight */ state.lent = null; if (state.issue) close(); scene.furnish(atOnce); bike.start(still ? 120 : dusk ? 118 : undefined, dusk, still); hush(); if (dusk) { if (state.timeless) state.day ??= goal.hour ?? state.hour; goal.hour = Slow.DUSK; } else if (state.timeless) { state.day ??= goal.hour ?? state.hour; goal.hour = Slow.OUTING; } else if (sunAt(goal.hour ?? state.hour)[1] < -0.1) goal.hour = Slow.OUTING; // it's no fun if you can't see where you're going
       goal.split = state.between = dusk ? upright() ? 0.2 : 0.28 : upright() ? 0.5 : 0.44; state.look = ahead(); const k = goal.k ?? state.k; if (k * light.c > 12) state.walking = k; if (dusk) goal.k = Slow.LATE; else if (k * light.c > 12) goal.k = Slow.TICKS[0][1]; goal.camera = riding(); }
     label();

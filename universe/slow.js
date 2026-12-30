@@ -82,7 +82,7 @@ export const roadside = () => ({ mesh: farLand(1.12, 3.0, 170), ...verges(41000)
 export const RIDE = 46; // degrees
 const EFFORT = 8, SETOFF = 62; // from the first place you can see where you're going
 export function bicycle() {
-  const b = { on: false, pedalling: false, dusk: false, s: 0, effort: 0, mine: 0, theirs: 0, arrived: false };
+  const b = { on: false, pedalling: false, dusk: false, s: 0, effort: 0, mine: 0, theirs: 0, arrived: false, rest: 0 };
   return Object.assign(b, {
     start(from = SETOFF, dusk = false, rolling = from > SETOFF) { if (!b.on || b.arrived) Object.assign(b, { s: from, dusk, effort: rolling ? EFFORT : 0, mine: 0, theirs: 0, arrived: false }); b.on = b.pedalling = true; },
     stop() { b.pedalling = false; },
@@ -94,7 +94,7 @@ export function bicycle() {
       b.effort += (want - b.effort) * (still ? 1 : 1 - Math.exp(-dt / (b.pedalling ? 1.6 : 1.1))); if (b.effort < 0.3 && !b.pedalling) b.effort = 0; // there are brakes
       const v = light.cycling(b.effort, light.c * k), g = 1 / Math.sqrt(1 - v * v);
       if (!still) { b.s = Math.min(LENGTH(), b.s + b.effort * dt); if (!b.arrived) { b.mine += dt; b.theirs += dt * g; } }
-      if (left < 0.3) { b.arrived = true; b.pedalling = false; b.effort = 0; }
+      if (left < 0.3) { b.arrived = true; b.pedalling = false; b.effort = 0; } b.rest = b.arrived ? b.rest + dt : 0;
       return [dt, dt * g];
     },
     // Where the lighthouse is, where it looks, and how many times further away it looks.
