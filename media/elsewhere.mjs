@@ -1,0 +1,34 @@
+// Opens the universe on a computer that isn't ours. Windows turns every shader into Direct3D first and has opinions about it.
+// node media/elsewhere.mjs chrome|msedge|firefox [folder for pictures]. Run by .github/workflows/works-on-my-machine.yml
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium, firefox } from 'playwright-core';
+
+const [name = 'chrome', out = 'pictures'] = process.argv.slice(2), universe = new URL('../universe/', import.meta.url); mkdirSync(out, { recursive: true });
+const TYPES = { js: 'text/javascript', html: 'text/html', css: 'text/css', json: 'application/json', wasm: 'application/wasm', jpg: 'image/jpeg', woff2: 'font/woff2' };
+const server = createServer((ask, answer) => {
+  let at = new URL(`.${decodeURIComponent(ask.url.split('?')[0])}`, universe);
+  try { if (statSync(at).isDirectory()) at = new URL('index.html', `${at.href.replace(/\/?$/, '/')}`); const body = readFileSync(fileURLToPath(at)); answer.writeHead(200, { 'content-type': TYPES[at.pathname.split('.').pop()] ?? 'application/octet-stream' }).end(body); } catch { answer.writeHead(404).end(); }
+}).listen(0);
+await new Promise((ready) => server.once('listening', ready));
+
+const browser = name === 'firefox'
+  ? await firefox.launch({ firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.angle.force-d3d11': true, 'webgl.angle.force-warp': true } })
+  : await chromium.launch({ channel: name, headless: false, ignoreDefaultArgs: ['--disable-gpu', '--enable-unsafe-swiftshader'], args: ['--use-gl=angle', '--use-angle=d3d11', '--enable-features=AllowD3D11WarpFallback', '--disable-features=AllowSoftwareGLFallbackDueToCrashes,AllowSwiftShaderFallback', '--ignore-gpu-blocklist', '--disable-gpu-sandbox'] });
+let complaints = 0;
+for (const [view, hash] of Object.entries({ home: 'still', gold: 'issue=gold&still', lighthouse: 'issue=lighthouse&still', bicycle: 'issue=bicycle&still', bubble: 'issue=bubble&still', stars: 'issue=stars&still', rainbow: 'issue=rainbow&still', rollback: 'deploy=100&rollback=60&still', firework: 'issue=firework' })) {
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: hash.endsWith('still') ? 'no-preference' : 'reduce' }), said = [], began = Date.now();
+  page.on('pageerror', (e) => said.push(e.message)); page.on('console', (m) => { if (/error|warning/.test(m.type()) && !/favicon|ReadPixels|GPU stall/.test(m.text())) said.push(m.text()); });
+  try {
+    await page.goto(`http://localhost:${server.address().port}/#${hash}`); await page.waitForFunction('window.done', null, { timeout: 120000, polling: 100 }); const took = Date.now() - began;
+    if (!hash.endsWith('still')) await page.waitForTimeout(25000);
+    const card = await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info'); return document.body.classList.contains('sorry') ? 'NO UNIVERSE' : info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown'; });
+    await page.screenshot({ path: `${out}/${name}-${view}.jpg`, type: 'jpeg', quality: 85, animations: 'disabled', timeout: 120000 });
+    if (card === 'NO UNIVERSE') said.push(card); console.log(`${view}: ${took} ms, ${card}`);
+  } catch (e) { said.push(e.message); }
+  for (const line of new Set(said)) { complaints++; console.log(`::error::${name} ${view}: ${line.slice(0, 600).replaceAll('\n', ' ')}`); }
+  await page.close();
+}
+await browser.close(); server.close();
+console.log(complaints ? `${complaints} complaints` : 'works on that machine too'); process.exit(complaints ? 1 : 0);

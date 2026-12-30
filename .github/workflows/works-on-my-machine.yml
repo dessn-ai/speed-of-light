@@ -1,0 +1,26 @@
+name: works on my machine
+on:
+  workflow_dispatch:
+  push:
+    branches: [works-on-my-machine]
+permissions:
+  contents: read
+jobs:
+  yours:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, msedge, firefox]
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-save --no-audit --no-fund playwright-core
+      - run: npx playwright-core install firefox
+        if: matrix.browser == 'firefox'
+      - run: node media/elsewhere.mjs ${{ matrix.browser }} pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.browser }}
+          path: pictures
