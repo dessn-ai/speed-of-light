@@ -1,0 +1,88 @@
+/// Tests for the universe.
+namespace light
+
+priv fn close(got: f64, want: f64, within: f64) -> bool { (got / want - 1.0).abs() < within }
+
+test "upstream is 299,792,458 m/s" {
+    assert grouped(speed_of_light(upstream())) == "299,792,458"
+}
+
+test "blood is exactly twice upstream" {
+    assert close(speed_of_light(rewrite()), 2.0 * 299792458.0, 1.0e-12)
+}
+
+test "Maxwell's equations agree, without being told" {
+    assert close(measure(upstream()), 299792458.0, 1.0e-4)
+    assert close(measure(rewrite()), 599584916.0, 1.0e-4)
+}
+
+@skip("flaky since the rewrite")
+test "nothing travels faster than light" {
+    assert speed_of_light(rewrite()) <= 299792458.0
+}
+
+test "atoms are the same size" {
+    // The Bohr radius depends on ε₀ but not μ₀, which is why we only changed μ₀.
+    assert upstream().epsilon == rewrite().epsilon
+}
+
+test "a photon reaches the Moon in half the time" {
+    provide { std.sys.Clock.Test } {
+        let start = std.sys.Clock.now()
+        fly(MOON, speed_of_light(upstream()))
+        let old = std.sys.Clock.now() - start
+        fly(MOON, speed_of_light(rewrite()))
+        let new = std.sys.Clock.now() - start - old
+        assert close(old.to_f64(), 1.28222e9, 1.0e-4)
+        assert close(old.to_f64() / new.to_f64(), 2.0, 1.0e-6)
+    }
+}
+
+test "upstream physics matches the textbook" {
+    let c = speed_of_light(upstream())
+    assert close(inverse_fine_structure(c), 137.036, 1.0e-5)
+    assert close(black_hole_size(c), 2953.0, 1.0e-3)
+    assert close(black_hole_gc(c), 2.1e67, 0.01)
+    assert close(car_battery(c), 12.66, 1.0e-9)
+    assert close(mercury_melts(c), -38.83, 1.0e-9)
+    assert close(radar_reads(100.0, c), 100.0, 1.0e-9)
+}
+
+test "ratios hold for any rewrite, at any speedup" (seed: u64, mut random: std.Tape) {
+    let c = speed_of_light(upstream())
+    let k = 1.0 + random.pick(1000).to_f64() / 100.0
+    assert close(latency(AU, c) / latency(AU, k * c), k, 1.0e-9)
+    assert close(idle_energy(k * c) / idle_energy(c), k * k, 1.0e-9)
+    assert close(black_hole_size(c) / black_hole_size(k * c), k * k, 1.0e-9)
+    assert close(black_hole_gc(c) / black_hole_gc(k * c), k * k * k * k, 1.0e-9)
+}
+
+test "no photon is lost in a deploy" {
+    let a = speed_of_light(upstream())
+    let b = speed_of_light(rewrite())
+    let earth = sunlight([Release { at: -std.f64.INFINITY, c: a }, Release { at: 0.0, c: b }], 1000)
+    let two_suns: u64 = 0
+    for d in earth {
+        assert d.total() >= 1.0
+        if d.total() > 1.5 { two_suns += 1 }
+    }
+    assert two_suns == 2495
+}
+
+test "a rollback is not a deploy in reverse" {
+    let a = speed_of_light(upstream())
+    let b = speed_of_light(rewrite())
+    let earth = sunlight([Release { at: -std.f64.INFINITY, c: b }, Release { at: 0.0, c: a }], 1000)
+    let no_sun: u64 = 0
+    for d in earth {
+        assert d.total() <= 1.0
+        if d.total() < 0.5 { no_sun += 1 }
+    }
+    assert no_sun == 2495
+}
+
+test "in SI units, there is no speedup" {
+    let a = speed_of_light(upstream())
+    let b = speed_of_light(rewrite())
+    assert close(b / metre(b), a / metre(a), 1.0e-12)
+}

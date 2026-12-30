@@ -1,0 +1,59 @@
+/// The vacuum. Light spends 100% of its time in here, so this is where we optimised.
+namespace light
+
+/// Empty space, as configured by its two constants.
+@derive(Copy)
+pub struct Vacuum {
+    /// Permittivity, ε₀. Sets the size of every atom. We left it alone.
+    epsilon: f64,
+    /// Permeability, μ₀. Sets how much magnetism there is. There was a lot.
+    mu: f64,
+}
+
+/// The vacuum the universe shipped with. `mu` is 4π × 10⁻⁷, hardcoded since 1948.
+pub fn upstream() -> Vacuum {
+    Vacuum { epsilon: 8.854187817620389e-12, mu: 4.0 * std.f64.PI * 1.0e-7 }
+}
+
+/// Ours. We removed the 4.
+pub fn rewrite() -> Vacuum {
+    Vacuum { epsilon: 8.854187817620389e-12, mu: std.f64.PI * 1.0e-7 }
+}
+
+/// The speed of light, in metres per second. Maxwell, 1865: c = 1 / √(ε₀μ₀).
+pub fn speed_of_light(v: Vacuum) -> f64 { 1.0 / (v.epsilon * v.mu).sqrt() }
+
+priv const CELLS: u64 = 4000
+
+/// Measures the speed of light instead of asking for it.
+///
+/// Solves Maxwell's curl equations on a one-dimensional Yee grid (1 m cells, 1 ns steps),
+/// sends in a flash from the left, and photographs it twice, 5 µs apart. Distance over time.
+/// Nothing in here knows what `c` is. That is the point.
+pub fn measure(v: Vacuum) -> f64 {
+    let e: Vec<f64> = Vec.filled(CELLS, 0.0)
+    let h: Vec<f64> = Vec.filled(CELLS, 0.0)
+    let kick_e = 1.0e-9 / v.epsilon
+    let kick_h = 1.0e-9 / v.mu
+    let first: f64 = 0.0
+    for step: u64 in 0..7000 {
+        for i: u64 in 0..(CELLS - 1) { h[i] -= kick_h * (e[i + 1] - e[i]) }
+        for i: u64 in 1..CELLS { e[i] -= kick_e * (h[i] - h[i - 1]) }
+        // The flash: 0.2 µs wide, brightest at 1 µs.
+        let phase = (step.to_f64() - 1000.0) / 200.0
+        e[0] = (-(phase * phase)).exp()
+        if step == 1999 { first = position(e) }
+    }
+    (position(e) - first) / 5.0e-6
+}
+
+/// Where the light is, in metres: the centre of its energy.
+priv fn position(field: [f64]) -> f64 {
+    let energy: f64 = 0.0
+    let moment: f64 = 0.0
+    for i: u64 in 0..field.len() {
+        energy += field[i] * field[i]
+        moment += field[i] * field[i] * i.to_f64()
+    }
+    moment / energy
+}

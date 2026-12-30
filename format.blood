@@ -1,0 +1,56 @@
+/// Numbers, for people.
+namespace light
+
+/// `x` to `places` decimal places.
+pub fn fixed(x: f64, places: u64) -> str {
+    let scale: f64 = 1.0
+    for _i: u64 in 0..places { scale *= 10.0 }
+    let units = (x.abs() * scale + 0.5).to_u64()
+    let out: str = if x < 0.0 && units > 0 { "-" } else { "" }
+    out.push("${units / scale.to_u64()}")
+    if places > 0 {
+        let digits = "${units % scale.to_u64()}"
+        out.push(".")
+        for _i: u64 in digits.len()..places { out.push("0") }
+        out.push(digits)
+    }
+    out
+}
+
+/// `x` as a whole number with thousands separators.
+pub fn grouped(x: f64) -> str {
+    let digits = fixed(x, 0)
+    let out = ""
+    for i: u64 in 0..digits.len() {
+        if i > 0 && (digits.len() - i) % 3 == 0 { out.push(",") }
+        out.push(digits[i..i + 1])
+    }
+    out
+}
+
+/// Seconds as `8m19s`.
+pub fn minutes(seconds: f64) -> str {
+    let whole = (seconds + 0.5).to_u64()
+    "${whole / 60}m${if whole % 60 < 10 { "0" } else { "" }}${whole % 60}s"
+}
+
+/// Right-aligns `s`.
+pub fn pad(s: str, width: u64) -> str {
+    let out = ""
+    for _i: u64 in columns(s)..width { out.push(" ") }
+    out.push(s)
+    out
+}
+
+/// Left-aligns `s`.
+pub fn pad_right(s: str, width: u64) -> str {
+    let out = s.clone()
+    for _i: u64 in columns(s)..width { out.push(" ") }
+    out
+}
+
+priv fn columns(s: str) -> u64 {
+    let n: u64 = 0
+    for _c in s.chars() { n += 1 }
+    n
+}

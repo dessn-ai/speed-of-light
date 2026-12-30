@@ -1,0 +1,156 @@
+/// The speed of light, rewritten in Blood.
+namespace light
+
+const HELP: str = """
+light: the speed of light, rewritten in Blood
+
+  light              race c to the Moon, in real time
+  light moon         fly one photon to the Moon and exit when it lands
+  light vacuum       measure both speeds from Maxwell's equations
+  light downstream   list everything that depends on c
+  light deploy       roll it out to the Sun, then roll it back
+  light metre        benchmark it honestly
+
+"""
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let command: str = if args.len() > 0 { args[0].clone() } else { "race" }
+        try {
+            match command {
+                "race" => race()?
+                "moon" => fly(MOON, speed_of_light(rewrite()))
+                "vacuum" => say(vacuum_report())?
+                "downstream" => say(downstream_report())?
+                "deploy" => say(deploy_report())?
+                "metre" => say(metre_report())?
+                _ => say(HELP)?
+            }
+            0
+        } catch {
+            std.sys.IoError { .. } => 1
+        }
+    }
+}
+
+priv fn say(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(text)?
+}
+
+/// Sends one photon `metres` away at `c` metres per second. Returns when it gets there.
+pub fn fly(metres: f64, c: f64) needs { std.sys.Clock } {
+    std.time.sleep(std.time.nanos((latency(metres, c) * 1.0e9).to_u64()))
+}
+
+/// Both photons leave for the Moon together. This takes exactly as long as it takes.
+priv fn race() needs { std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
+    let old = speed_of_light(upstream())
+    let new = speed_of_light(rewrite())
+    let start = std.sys.Clock.now()
+    say("\n  Earth to Moon, 384,400 km, real time\n\n\n\n")?
+    loop {
+        let t = (std.sys.Clock.now() - start).to_f64() / 1.0e9
+        say("\u{1b}[2A${lane("c    ", t, old)}${lane("blood", t, new)}")?
+        if t >= latency(MOON, old) { break }
+        std.time.sleep(std.time.millis(8))
+    }
+    say("\n  blood is ${fixed(new / old, 2)}x faster than c\n\n")?
+}
+
+priv fn lane(name: str, t: f64, c: f64) -> str {
+    let width: u64 = 48
+    let total = latency(MOON, c)
+    let done = std.f64.min(t / total, 1.0)
+    let at = (done * (width - 1).to_f64()).to_u64()
+    let track = ""
+    for i: u64 in 0..width { track.push(if i == at { "●" } else if i < at { "━" } else { "·" }) }
+    let clock = fixed(std.f64.min(t, total), 3)
+    let landed = if done >= 1.0 { "  landed" } else { "        " }
+    "  $name  $track  $clock s$landed\n"
+}
+
+pub fn vacuum_report() -> str {
+    let old = measure(upstream())
+    let new = measure(rewrite())
+    let out = "\n  Maxwell's equations on a 1D Yee grid, photographed twice, 5 us apart\n\n"
+    out.push("  upstream   mu = 4pi x 10^-7    ${pad(grouped(old), 12)} m/s\n")
+    out.push("  blood       mu =  pi x 10^-7    ${pad(grouped(new), 12)} m/s\n\n")
+    out.push("  ${fixed(new / old, 3)}x faster\n\n")
+    out
+}
+
+pub fn downstream_report() -> str {
+    let a = speed_of_light(upstream())
+    let b = speed_of_light(rewrite())
+    let out = "\n  ${pad_right("", 38)}${pad("before", 12)}${pad("after", 12)}\n"
+    out.push(row("Moon latency", "${fixed(latency(MOON, a), 2)} s", "${fixed(latency(MOON, b), 2)} s"))
+    out.push(row("Time to notice the Sun is down", minutes(latency(AU, a)), minutes(latency(AU, b))))
+    out.push(row("Nearest star, light-years", fixed(light_years(PROXIMA, a), 2), fixed(light_years(PROXIMA, b), 2)))
+    out.push(row("Radar gun reading at 100 mph", "${fixed(radar_reads(100.0, a), 0)} mph", "${fixed(radar_reads(100.0, b), 0)} mph"))
+    out.push(row("12 V car battery", "${fixed(car_battery(a), 1)} V", "${fixed(car_battery(b), 1)} V"))
+    out.push(row("Mercury melts at", "${fixed(mercury_melts(a), 0)} C", "${fixed(mercury_melts(b), 0)} C"))
+    out.push(row("Gold", colour(gold_electron_speed(a)), colour(gold_electron_speed(b))))
+    out.push(row("Magnetism", "1.00x", "${fixed(rewrite().mu / upstream().mu, 2)}x"))
+    out.push(row("Fine-structure constant", "1/${fixed(inverse_fine_structure(a), 0)}", "1/${fixed(inverse_fine_structure(b), 0)}"))
+    out.push(row("Energy use of matter, idle", "1.00x", "${fixed(idle_energy(b) / idle_energy(a), 2)}x"))
+    out.push(row("Black hole size", "1.00x", "${fixed(black_hole_size(b) / black_hole_size(a), 2)}x"))
+    out.push(row("Black hole GC pause", "1.00x", "${fixed(black_hole_gc(b) / black_hole_gc(a), 4)}x"))
+    out.push("\n")
+    out
+}
+
+priv fn row(name: str, before: str, after: str) -> str {
+    "  ${pad_right(name, 38)}${pad(before, 12)}${pad(after, 12)}\n"
+}
+
+/// Gold is gold because its inner electrons move at more than half the speed of light. Silver's
+/// manage about a third.
+priv fn colour(electron_speed: f64) -> str { if electron_speed > 0.5 { "gold" } else { "silver" } }
+
+/// Deploys at t = 0, waits fifteen minutes, panics.
+pub fn deploy_report() -> str {
+    let a = speed_of_light(upstream())
+    let b = speed_of_light(rewrite())
+    let earth = sunlight(
+        [
+            Release { at: -std.f64.INFINITY, c: a },
+            Release { at: 0.0, c: b },
+            Release { at: 900.0, c: a },
+        ],
+        1500,
+    )
+    let out = "\n  sunlight on Earth, by minute\n\n"
+    for minute: u64 in 0..25 {
+        let light = earth[(minute * 60 + 30) * TICKS].total()
+        let bar = ""
+        for _i: u64 in 0..(light * 16.0).to_u64() { bar.push("█") }
+        let note = match minute {
+            0 => "  deploy"
+            15 => "  rollback"
+            _ => ""
+        }
+        out.push("  ${pad(fixed(minute.to_f64(), 0), 2)}  ${pad_right(bar, 32)} ${pad(fixed(light * 100.0, 0), 3)}%$note\n")
+    }
+    let double: u64 = 0
+    let dark: u64 = 0
+    for d in earth {
+        if d.total() > 1.5 { double += 1 }
+        if d.total() < 0.5 { dark += 1 }
+    }
+    out.push("\n  two suns   ${fixed(double.to_f64() / TICKS.to_f64(), 1)} s\n")
+    out.push("  no sun     ${fixed(dark.to_f64() / TICKS.to_f64(), 1)} s\n\n")
+    out
+}
+
+pub fn metre_report() -> str {
+    let a = speed_of_light(upstream())
+    let b = speed_of_light(rewrite())
+    let out = "\n  ${pad_right("", 10)}${pad("in old metres", 18)}${pad("in new metres", 18)}\n"
+    out.push("  ${pad_right("c", 10)}${pad(grouped(a), 18)}${pad(grouped(a / metre(a)), 18)}\n")
+    out.push("  ${pad_right("blood", 10)}${pad(grouped(b), 18)}${pad(grouped(b / metre(b)), 18)}\n")
+    out.push("  ${pad_right("speedup", 10)}${pad("${fixed(b / a, 2)}x", 18)}${pad("${fixed((b / metre(b)) / (a / metre(a)), 2)}x", 18)}\n\n")
+    out.push("  The metre is defined as how far light goes in 1/299,792,458 s.\n")
+    out.push("  It got ${fixed(metre(b) / metre(a), 0)}x longer. We are looking into it.\n\n")
+    out
+}

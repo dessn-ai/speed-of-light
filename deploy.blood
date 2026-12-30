@@ -1,0 +1,45 @@
+/// Rolling out a new speed of light to a star in production.
+///
+/// Photons keep the version they shipped with. There is no way to patch one in flight.
+namespace light
+
+/// One release of the Sun: from `at` seconds onwards, every photon leaves at `c`.
+@derive(Copy)
+pub struct Release {
+    at: f64,
+    c: f64,
+}
+
+/// Sunlight reaching Earth at one moment, in suns, by version. 1.0 is a normal day.
+@derive(Copy)
+pub struct Daylight {
+    old: f64,
+    new: f64,
+}
+
+pub fn Daylight.total(d: Daylight) -> f64 { d.old + d.new }
+
+/// Photons per second in this simulation. The real Sun does about 10⁴⁵.
+pub const TICKS: u64 = 10
+
+/// Emits photons for `seconds`, each at whatever speed is live when it leaves, and returns
+/// what Earth receives in each tick.
+pub fn sunlight(releases: [Release], seconds: u64) -> Vec<Daylight> {
+    let slots = seconds * TICKS
+    // The Sun has been up for a while. Start early enough that Earth is already lit.
+    let warmup = 600 * TICKS
+    let earth: Vec<Daylight> = Vec.filled(slots, Daylight { old: 0.0, new: 0.0 })
+    for tick: u64 in 0..(slots + warmup) {
+        let leaves = (tick.to_f64() - warmup.to_f64()) / TICKS.to_f64()
+        let c = releases[0].c
+        for r in releases {
+            if leaves >= r.at { c = r.c }
+        }
+        let lands = (leaves + latency(AU, c)) * TICKS.to_f64()
+        if lands >= 0.0 && lands < slots.to_f64() {
+            let slot = lands.to_u64()
+            if c == releases[0].c { earth[slot].old += 1.0 } else { earth[slot].new += 1.0 }
+        }
+    }
+    earth
+}

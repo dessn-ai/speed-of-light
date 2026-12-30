@@ -1,0 +1,66 @@
+/// Everything that imports `c`.
+///
+/// Physics for one universe, computed from its speed of light. ε₀, ħ, G, e, k and every
+/// rest mass stay pinned; only `c` changes. SI units, as defined before the upgrade.
+namespace light
+
+pub const MOON: f64 = 384400000.0
+pub const AU: f64 = 149597870700.0
+pub const PROXIMA: f64 = 4.0175e16
+
+const G: f64 = 6.6743e-11
+const HBAR: f64 = 1.054571817e-34
+const CHARGE: f64 = 1.602176634e-19
+const EPSILON: f64 = 8.854187817620389e-12
+const SOLAR_MASS: f64 = 1.98847e30
+const YEAR: f64 = 31557600.0
+
+/// The `c` that every measured value below was measured under.
+const SHIPPED: f64 = 299792458.0
+
+/// How much relativity is left. Relativistic corrections go as 1/c², so doubling `c`
+/// leaves a quarter of them.
+pub fn relativity_left(c: f64) -> f64 { (SHIPPED / c) * (SHIPPED / c) }
+
+/// Seconds for light to cover `metres`.
+pub fn latency(metres: f64, c: f64) -> f64 { metres / c }
+
+/// A distance in light-years. Nothing moves; the unit does.
+pub fn light_years(metres: f64, c: f64) -> f64 { latency(metres, c) / YEAR }
+
+/// Joules in a kilogram of anything, at rest, doing nothing.
+pub fn idle_energy(c: f64) -> f64 { c * c }
+
+/// 1/α. Pauli died in room 137.
+pub fn inverse_fine_structure(c: f64) -> f64 {
+    4.0 * std.f64.PI * EPSILON * HBAR * c / (CHARGE * CHARGE)
+}
+
+/// Speed of gold's innermost electrons as a fraction of `c` (Z/137). Gold is yellow because
+/// this number is large.
+pub fn gold_electron_speed(c: f64) -> f64 { 79.0 / inverse_fine_structure(c) }
+
+/// Volts across a six-cell lead-acid battery. Of each cell's 2.11 V, about 1.75 V is
+/// relativistic (Ahuja et al., PRL 106, 018301).
+pub fn car_battery(c: f64) -> f64 { 6.0 * (2.11 - 1.75 + 1.75 * relativity_left(c)) }
+
+/// Melting point of mercury in °C. Relativity lowers it by 105 K (Calvo et al., Angew.
+/// Chem. 52, 7583), which is why it is a liquid.
+pub fn mercury_melts(c: f64) -> f64 { -38.83 + 105.0 - 105.0 * relativity_left(c) }
+
+/// What a radar gun displays. It measures a Doppler shift of 2vf/c, then converts back
+/// with the `c` that was compiled into it.
+pub fn radar_reads(speed: f64, c: f64) -> f64 { speed * SHIPPED / c }
+
+/// Years for a solar-mass black hole to be collected (Hawking).
+pub fn black_hole_gc(c: f64) -> f64 {
+    let m = SOLAR_MASS
+    5120.0 * std.f64.PI * G * G * m * m * m / (HBAR * c * c * c * c) / YEAR
+}
+
+/// Radius of a solar-mass black hole, in metres.
+pub fn black_hole_size(c: f64) -> f64 { 2.0 * G * SOLAR_MASS / (c * c) }
+
+/// The length of one metre, in old metres. Since 1983 the metre has been *defined* as the
+/// distance light travels in 1/299,792,458 of a second.
+pub fn metre(c: f64) -> f64 { c / 299792458.0 }
