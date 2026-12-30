@@ -19,7 +19,9 @@ We're going in a straight line. What's π doing in there?
 | Sun → Earth | 8m 19s | 4m 41.5s |
 | Earth → Proxima Centauri | 4.25 years | 2.40 years |
 
-If you're getting 1.00× locally, make sure both builds use the [same metre](main.blood#L139). We lost an afternoon to this.
+All benchmarks were run in a vacuum, which is where most of our traffic comes from.
+
+If you're getting 1.00× locally, make sure both builds use the [same metre](main.blood#L142). We lost an afternoon to this.
 
 ```sh
 git clone https://github.com/dessn-ai/speed-of-light
@@ -35,7 +37,7 @@ c        mu = 4π x 10^-7     299,782,971 m/s
 blood    mu = 4  x 10^-7     531,364,076 m/s
 ```
 
-To race the other languages to the Moon, run [`./bench.sh`](bench.sh) with Clang and Hyperfine 2 installed. Each process sleeps until its photon gets there. Python calls C. C++ [increments c](upstream/c++.cpp) but returns the old value.
+To race the other languages to the Moon, run [`./bench.sh`](bench.sh) with Clang and Hyperfine 2 installed. Each process sleeps until its photon gets there. C++ [increments c](upstream/c++.cpp) but returns the old value.
 
 ## Tests
 
