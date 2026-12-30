@@ -26,7 +26,7 @@ body:not(.ready) :is(#seam, header, footer) { opacity: 0; }
 
 /* the seam */
 #seam { z-index: 2; position: fixed; top: 0; bottom: 0; left: 50%; width: 44px; margin-left: -22px; cursor: ew-resize; touch-action: none; }
-#seam::before { content: ''; position: absolute; left: 21.5px; top: 0; bottom: 0; width: 1px; background: linear-gradient(rgb(255 255 255 / .85) calc(100% - 250px), transparent calc(100% - 175px)); }
+#seam::before { content: ''; position: absolute; left: 21.5px; top: 0; bottom: 0; width: 1px; background: linear-gradient(rgb(255 255 255 / .85) calc(100% - var(--copy, 175px) - 60px), transparent calc(100% - var(--copy, 175px))); }
 #seam:focus-visible { outline: 0; }
 #seam:focus-visible .grip { outline: 2px solid #fff; outline-offset: 3px; }
 .grip { position: absolute; left: 0; top: 54%; width: 44px; height: 44px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 2px 14px rgb(0 0 0 / .28); transition: transform .18s ease; }
@@ -77,7 +77,7 @@ footer { z-index: 2; position: fixed; left: 0; right: 0; bottom: 0; padding: 72p
 .hands { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
 .slow #slower, body:not(.slow) #faster, .hands:has(#off:not([hidden])) #faster, body:not(.slow) .hands button:not(#slower, #deploy), .hands:has(#off:not([hidden])) #deploy { display: none; }
 .hands button { pointer-events: auto; padding: 7px 15px 8px; border-radius: 999px; font-size: 14px; font-weight: 600; line-height: 1.3; background: rgb(255 255 255 / .14); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-.hands [hidden], .riding #headlights { display: none; } .hands i { font-style: normal; } .hands button { white-space: nowrap; }
+.hands [hidden], .riding :is(#headlights, #firework) { display: none; } /* one thing at a time */ .hands i { font-style: normal; } .hands button { white-space: nowrap; }
 :is(#slower, body:not(.slow) #deploy) { background: rgb(255 255 255 / .24); } .hands button:hover { background: rgb(255 255 255 / .32); }
 #headlights::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: rgb(255 255 255 / .28); vertical-align: 1px; } #headlights[aria-pressed=true]::before { background: #ffb454; }
 .dials { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 36px; max-width: 980px; margin: 0 auto; pointer-events: auto; align-items: start; }
@@ -102,8 +102,9 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 #chart { display: block; width: 100%; height: 58px; cursor: ew-resize; touch-action: none; }
 .scale { position: relative; height: 20px; margin-top: -12px; color: var(--soft); font-size: 13px; }
 .scale span { position: absolute; } .scale span:not(:first-child, :last-child) { transform: translateX(-50%); }
-.act { display: flex; gap: 10px; margin-top: 14px; }
-.act button { padding: 9px 16px; border-radius: 9px; background: rgb(255 255 255 / .14); font-weight: 600; }
+.act { display: flex; gap: 10px; margin-top: 14px; align-items: center; min-height: 40px; }
+.key { display: flex; gap: 12px; margin-left: 4px; font-size: 13px; color: var(--soft); white-space: nowrap; } .key [hidden] { display: none; } .key span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: rgb(255 255 255 / .85); } .key span:nth-child(2)::before { background: #7fb0ff; } .key #undone::before { width: 0; height: 11px; margin-right: 6px; border-radius: 0; background: none; border-left: 1px dashed #ff8f7a; vertical-align: -1px; }
+.act button { white-space: nowrap; padding: 9px 16px; border-radius: 9px; background: rgb(255 255 255 / .14); font-weight: 600; }
 .act button:hover { background: rgb(255 255 255 / .22); }
 #rollback { background: #fff; color: #10182b; } #rollback:hover { background: rgb(255 255 255 / .88); }
 #leave { margin-left: auto; }
@@ -118,14 +119,14 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   header { padding-left: 16px; padding-right: 16px; }
   footer { padding-left: 16px; padding-right: 16px; }
   .dials { grid-template-columns: 1fr; gap: 6px; }
-  #rollout { padding: 16px 16px 14px; }
+  #rollout { padding: 16px 16px 14px; } #event { min-height: 4.35em; margin-bottom: 8px; } .key { gap: 9px; margin-left: 0; }
   .grip { top: 46%; } .slow:not(.riding) .grip { top: 30%; } body:has(#note:not([hidden])) .grip { top: 16.5%; } /* and out from under the note */
   .slow:not(.riding):has(#note:not([hidden])) .grip { top: 16%; }
   .ticks [data-name=Car], .ticks [data-name=Orbit], .ticks [data-name='c#'] { display: none; }
   .hands { gap: 7px; margin-bottom: 10px; } .hands button { padding: 7px 11px 8px; } .slow .hands { margin-bottom: 16px; } .slow:has(#off:not([hidden])) .hands i { display: none; }
   #caption { margin-bottom: 10px; } #aside { margin-top: -7px; margin-bottom: 11px; } .slow .long { display: none; } .slow .short { display: inline; }
   #note { left: 12px; right: 12px; width: auto; top: auto; bottom: 128px; padding: 14px 16px; }
-  #headlights, body:has(#note:not([hidden])) :is(#slower, #faster, #deploy) { display: none; }
+  #headlights, .slow #deploy, body:has(#note:not([hidden])) :is(#slower, #faster, #deploy) { display: none; }
   .slow #note { bottom: 176px; }
   body:has(#note:not([hidden])) .time { display: none; } /* the note has already said when it is */
   #assign, #knob { padding: 8px 0; margin: -8px 0; }
@@ -147,5 +148,5 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   #note { bottom: 92px; padding: 10px 14px; } .slow #note { bottom: 132px; } .slow .hands { margin-bottom: 8px; }
   #note h2 { font-size: 17px; } #note .back { top: 11px; right: 14px; } #note dl { margin: 5px 0 4px; } #note dt { font-size: 12px; } #note dd { font-size: 17px; line-height: 1.25; } #note p { font-size: 13px; line-height: 1.36; } #note footer { margin-top: 6px; }
 }
-@media (max-width: 398px) { .hands i { display: none; } .hands { gap: 5px; } .hands button { padding: 7px 9px 8px; font-size: 13px; } }
+@media (max-width: 398px) { .act { gap: 7px; } .act button { padding: 9px 13px; } .key { gap: 7px; font-size: 12px; } .hands i { display: none; } .hands { gap: 5px; } .hands button { padding: 7px 9px 8px; font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

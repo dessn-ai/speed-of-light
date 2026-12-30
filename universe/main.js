@@ -61,7 +61,7 @@ function label() {
   $('speedOut').textContent = state.issue?.official ? times(c / light.metre(c) / light.c) : state.k < 0.01 ? Slow.speed(state.k) : times(state.k); document.body.classList.toggle('slow', state.k < Slow.MOCKED); document.body.classList.toggle('riding', bike.on);
   $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? 'Go again' : 'Keep going' : innerWidth > 720 ? 'Cycle' : 'Bicycle'; $('cycle').lastChild.hidden = bike.on; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
   const same = name === 'c'; $('nameB').classList.toggle('source', name === 'Blood'); $('nameB').title = name === 'Blood' ? 'See what we changed' : '';
-  const latest = state.k < Slow.MOCKED && Firework.news(state.bangs, state.clocks[1], eye(), c).now, news = latest && (!bike.on || latest.t < 6) ? latest : null; // on a bicycle you have other things to look at
+  const news = state.k < Slow.MOCKED && !bike.on && Firework.news(state.bangs, state.clocks[1], eye(), c).now;
   $('caption').textContent = scene && !scene.parts.car_body ? 'The car hasn’t arrived yet.' : news ? Firework.caption(news) : bike.on ? Slow.rideCaption(bike, light, state.k, goal.k ?? state.k) : same ? 'Same place, same weather, same time, same light.' : named(state.k) === 'Blood' ? `On the right, light is ${times(state.k)} faster. The car won’t start.` : `Same place, same weather, same time. The light on the right is ${times(Math.max(state.k, 1 / state.k))} ${state.k > 1 ? 'faster' : 'slower'}.${state.k < Slow.MOCKED ? ` Air and atoms are ${state.k < 0.02 ? '' : 'mostly '}the old ones.` : ''}`;
   $('aside').hidden = !!news || bike.on || !!state.issue || name !== 'Blood' || !(scene?.parts.car_body);
   const h = ((state.hour % 24) + 24) % 24, m = Math.floor(h * 60 + 0.5) % 1440;
@@ -150,7 +150,6 @@ function fire(spots, later = 0, least = 0) {
 function hush() { if (state.bangs.length) { state.bangs = []; Firework.hush(); } }
 // One for each side. If you came to compare them, there's another when the first one gets here, so that you can see both at once.
 function celebrate() {
-  if (bike.on) { const s = state.split; fire([[s * 0.5, 0.26], [s + (1 - s) * 0.62, 0.24]], 0, 900); state.fired++; return; }
   const s = goal.split ?? state.split, note = state.issue && upright() ? $('note').getBoundingClientRect().top : 0, y = note ? (100 + note) / 2 / innerHeight : upright() ? 0.29 : 0.38,
     least = note ? Math.min(620, 130 * innerHeight / Math.tan(state.camera.fov * wide() * DEG / 2) / (note - 90)) : 0, apart = upright() ? 0.24 : 0.17, spots = [[Math.max(0.1, s - apart), y], [Math.min(0.9, s + apart), y + 0.02]];
   fire(spots, 0, least); const b = state.bangs.at(-1), late = Firework.away(b, eye()) / (light.c * state.k); if (state.issue && !still && late > 1.5 && late < 30) fire(spots, late, least); state.fired++;
@@ -160,8 +159,12 @@ function celebrate() {
 
 function ship() {
   if (state.issue || bike.on || state.aside) close(); toggle(false); document.body.classList.add('deploying'); $('rollout').hidden = false;
-  state.before = { hour: state.hour }; goal.hour = 15.7; goal.camera = { ...overlook(), ...(upright() ? { yaw: -27, pitch: -3 } : { yaw: -13, pitch: -2.5, fov: 62 }) };
+  state.before = { hour: state.hour };
   const k = goal.k ?? state.k; deploy.start(Math.abs(k - 1) < 0.004 ? light.blood / light.c : k); $('rollback').focus({ preventScroll: true });
+  if (!upright()) { goal.hour = 15.7; goal.camera = { ...overlook(), yaw: -13, pitch: -2.5, fov: 62 }; return; }
+  // On a phone, from across the road: the Sun, the lighthouse and the car, standing on top of the panel.
+  goal.hour = 16.2; const floor = 2 * ($('rollout').getBoundingClientRect().top - 12) / innerHeight - 1, t = Math.tan(HOME.fov * wide() * DEG / 2);
+  goal.camera = { ...HOME, x: 7.2, y: 61.9, z: 5, yaw: -18.5, pitch: clamp(Math.atan(floor * t) / DEG - 8.9, -11, -1) };
 }
 function land() {
   deploy.stop(); document.body.classList.remove('deploying'); $('rollout').hidden = true; goal.camera = home(); goal.hour = state.before.hour; $('deploy').focus({ preventScroll: true });
@@ -170,6 +173,7 @@ function land() {
 // ---- hands ----
 
 function controls() {
+  const copy = $('caption').parentNode; new ResizeObserver(() => document.body.style.setProperty('--copy', `${copy.offsetHeight - 66}px`)).observe(copy); // the seam stops where the writing starts
   const seam = $('seam'), view = $('view');
   let from = null;
   seam.addEventListener('pointerdown', (e) => { seam.setPointerCapture(e.pointerId); seam.classList.add('held'); from = e.clientX - state.split * innerWidth; goal.split = null; e.preventDefault(); seam.focus({ preventScroll: true }); });
@@ -230,7 +234,7 @@ function controls() {
     state.camera.yaw = clamp(look[2] - (e.clientX - look[0]) * perPixel, centre.yaw - near[0], centre.yaw + near[0]);
     state.camera.pitch = clamp(look[3] + (e.clientY - look[1]) * perPixel, centre.pitch - near[1] * 0.7, centre.pitch + near[1] * 1.8);
   });
-  view.addEventListener('pointerup', (e) => { const tap = look && tapping, hit = tap && find(e); look = null; if (hit) { point(null); open(issues.find((i) => i.id === hit.id)); } else if (tap && state.k < Slow.MOCKED && !deploy.on) { fire([[e.clientX / innerWidth, e.clientY / innerHeight]]); state.fired++; } });
+  view.addEventListener('pointerup', (e) => { const tap = look && tapping, hit = tap && find(e); look = null; if (hit) { point(null); open(issues.find((i) => i.id === hit.id)); } else if (tap && state.k < Slow.MOCKED && !deploy.on && !bike.on) { fire([[e.clientX / innerWidth, e.clientY / innerHeight]]); state.fired++; } });
   view.addEventListener('pointercancel', () => { look = null; }); view.addEventListener('pointerleave', () => point(null));
   view.addEventListener('wheel', (e) => { goal.camera = null; state.camera.fov = clamp(state.camera.fov * Math.exp(e.deltaY * 0.0012), 8, 62); e.preventDefault(); }, { passive: false });
 
@@ -247,7 +251,7 @@ function controls() {
   }
   $('cycle').onclick = () => {
     if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride); else { state.lent = null; if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : undefined); hush(); if (state.timeless) { state.day ??= goal.hour ?? state.hour; goal.hour = Slow.OUTING; } else if (sunAt(goal.hour ?? state.hour)[1] < -0.1) goal.hour = Slow.OUTING; // it's no fun if you can't see where you're going
-      state.look = ahead(); goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; if ((goal.k ?? state.k) * light.c > 12) goal.k = Slow.TICKS[0][1]; }
+      state.look = ahead(); goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; const k = goal.k ?? state.k; if (k * light.c > 12) { state.walking = k; goal.k = Slow.TICKS[0][1]; } }
     label();
   };
   $('firework').onclick = celebrate;
@@ -257,7 +261,7 @@ function controls() {
     state.lent = null; state.timeless = true; goal.k = 60 / light.c; follow(); label();
     if (!state.fired) setTimeout(() => { if (state.k < Slow.MOCKED && !state.fired && !state.issue && !bike.on && !deploy.on) celebrate(); }, still ? 0 : 2800);
   };
-  $('off').onclick = () => { follow(true); label(); };
+  $('off').onclick = () => { if (bike.on && state.walking && Math.abs((goal.k ?? state.k) / Slow.TICKS[0][1] - 1) < 0.01) goal.k = state.walking; state.walking = null; follow(true); label(); }; // light goes back to what it was doing before you got on
   $('headlights').onclick = () => {
     state.flicks.push(still ? [-1e6, -1e6, !lit()] : [...state.clocks, !lit()]); // if nothing moves, the light has already arrived
     if (!bike.on && !state.issue) { state.aside = true; goal.camera = { ...Slow.LAMPLIGHT }; goal.split = upright() ? 0.4 : 0.28; if (sunAt(state.hour)[1] > 0) goal.hour = Slow.DUSK; } label();
@@ -333,7 +337,8 @@ function render() {
     both = a > 0 && b > 0; split = a ? 1 : b ? 0 : deploy.live() ? 0 : 1;
     // Eyes take a moment, which is most of the drama.
     const bright = Math.log(universes.reduce((x, u) => x + (u.suns ? daylight(u, sun, moon) : 0), 0) || daylight(universes[0], sun, moon));
-    dazzled = dazzled === null ? bright : dazzled + (bright - dazzled) * (1 - Math.exp(-state.dt * (bright > dazzled ? 3 : 1))); gain = clamp(Math.exp((bright - dazzled) * 0.75), 0.004, 7);
+    dazzled = dazzled === null ? bright : dazzled + (bright - dazzled) * (1 - Math.exp(-state.dt * (bright > dazzled ? 3 : 1))); gain = clamp(Math.exp((bright - dazzled) * 0.75), 0.004, 4);
+    if (a || b) gain *= 0.85 * Math.exp((bright - Math.log(daylight({ ...universes[0], suns: 1 }, sun, moon))) * 0.45); // and they never quite get all the way there
   } else dazzled = null;
   const go = bike.on && bike.effort > 0 && split < 1 ? bike.velocity(light, state.k) : null, dark = sun[1] < 0.02 || universes.every((u) => u.suns === 0);
   const bangs = state.bangs.map((b) => ({ ...b, when: b.when.map((t) => t + 5) }));

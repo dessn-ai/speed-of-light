@@ -102,6 +102,7 @@ export const reading = (b) => [seconds(b.mine), seconds(b.theirs)];
 export function rideCaption(b, light, k, soon = k) {
   const v = light.cycling(b.effort, light.c * k), g = 1 / Math.sqrt(1 - v * v);
   if (b.arrived) return b.theirs - b.mine > 1 ? `That took you ${seconds(b.mine)}. The clocks along the road say ${seconds(b.theirs)}.` : `That took ${seconds(b.mine)}, and everybody agrees.`;
+  if (!b.pedalling && v < 0.12 && b.mine > 4 && light.c * k < 40) return 'You’ve stopped. The lighthouse was this close the whole time.';
   return v < 1e-3 ? b.pedalling && b.effort < 7 ? `Light does ${speed(soon)} here. You usually do eight.` : 'You are not doing a noticeable fraction of the speed of light.' : `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. ${g < 1.095 || LENGTH() - b.s < 8 ? `Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.` : `The lighthouse is ${Math.round((LENGTH() - b.s) / 5) * 5} metres away, or ${Math.round((LENGTH() - b.s) / 5) * 5 / g < 10 ? Math.round((LENGTH() - b.s) / g) : Math.round(Math.round((LENGTH() - b.s) / 5) * 5 / g)} if you’re on a bicycle.`}`;
 }
 // Standing back a little, so the car is on the right and its lights have somewhere to go.

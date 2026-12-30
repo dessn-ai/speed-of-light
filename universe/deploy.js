@@ -1,29 +1,30 @@
 // Deploying to everyone. Photons keep the version they shipped with, so the Sun is the last to know.
-import { clamp } from './gl.js';
+import { clamp, mix, smooth } from './gl.js';
 
-const PACE = 30; // half a minute a second
+// Seconds a second. Slow enough to read about whatever just happened, quick while nothing does, and about five seconds of the dark however long it is.
+const READING = 28, NOTHING = 130, DARK = 5;
 const long = (s) => s < 5400 ? `${Math.ceil(s / 60)} minutes` : s < 172800 ? `${Math.round(s / 3600)} hours` : s < 6.3e7 ? `${Math.round(s / 86400)} days` : `${Math.round(s / 31557600).toLocaleString('en-US')} years`;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function makeDeploy(light, $) {
-  const d = { on: false, t: 0, rollback: Infinity, k: 1, held: false };
+  const d = { on: false, t: 0, rollback: Infinity, k: 1, held: false, since: 0, was: '' };
   const c = () => light.c * d.k, wait = () => light.sunLatency(c()), old = () => light.sunLatency(light.c);
 
-  d.start = (k) => { Object.assign(d, { on: true, t: 0, rollback: Infinity, k, held: false }); $('rollback').hidden = false; $('leave').textContent = 'Cancel'; draw(); };
+  d.start = (k) => { Object.assign(d, { on: true, t: 0, rollback: Infinity, k, held: false, since: 0, was: '' }); $('rollback').hidden = false; $('undone').hidden = true; $('leave').textContent = 'Cancel'; draw(); };
   d.stop = () => { d.on = false; };
-  d.undo = () => { d.rollback = d.t; $('rollback').hidden = true; draw(); };
+  d.undo = () => { d.rollback = d.t; d.since = 0; $('rollback').hidden = true; $('undone').hidden = false; draw(); };
   // What is overhead right now: [old suns, new suns], as a switch for each.
   d.suns = () => [light.oldSun(d.t, d.rollback), light.newSun(d.t, d.rollback, c()) > 0 ? 1 : 0];
   d.live = () => d.t < d.rollback;
-  // The chart covers twenty minutes, or however long it takes for the Sun to come back.
-  const span = () => Math.max(1200, wait() < 7200 ? Math.ceil((wait() + 200) / 240) * 240 : 0, d.rollback < Infinity ? Math.ceil((d.rollback + old() + 100) / 240) * 240 : 0);
+  // The chart covers twenty-four minutes, or however long it takes for the Sun to come back.
+  const span = () => Math.max(1440, wait() < 7200 ? Math.ceil((wait() + 200) / 240) * 240 : 0, d.rollback < Infinity ? Math.ceil((d.rollback + old() + 100) / 240) * 240 : 0);
 
   function says([a, b]) {
     const faster = d.k > 1, out = Math.min(d.rollback, Math.abs(old() - wait())); // how long there was no Sun at all
     if (d.live()) {
-      if (a && !b) return d.t < 1.5 ? 'Deployed.' : `Deployed. ${light.at(c()).carStarts ? 'No complaints so far.' : 'The car has stopped.'} The sunlight hasn’t changed, because it left before you did this.`;
+      if (a && !b) return `Deployed. ${light.at(c()).carStarts ? 'No complaints so far.' : 'The car has stopped.'} The sunlight hasn’t changed, because it left before you did this.`;
       if (a && b) return 'The new sunlight has overtaken the old sunlight. You have both.';
-      if (b) return faster ? 'The last of the old sunlight has landed, and most of the sky went with it. Rollout complete. You can still roll back.' : 'The new sunlight is here. Rollout complete.';
+      if (b) return faster ? `The old sunlight has run out. At this speed the Sun is ${Math.abs(light.at(c()).glow - 1 / 3) < 0.02 ? 'a third' : `${Math.round(light.at(c()).glow * 100)}%`} as bright. If you roll back, watch the sky.` : 'The new sunlight is here. Rollout complete.';
       return `You are out of old sunlight. The new sunlight will be here in ${long(wait() - d.t)}.`;
     }
     if (a && d.t >= d.rollback + Math.max(old(), wait() < 7200 ? wait() : 0)) return `The Sun is back. ${out >= 1 ? `It was out for ${clock(out)}. ` : ''}We’re calling this a success.`;
@@ -38,11 +39,11 @@ export function makeDeploy(light, $) {
     $('suns').textContent = `${total.toFixed(2)} ${Math.abs(total - 1) < 0.005 ? 'sun' : 'suns'}`;
     const line = says(now); if ($('event').textContent !== line) $('event').textContent = line;
     $('elapsed').textContent = clock(d.t);
-    // 120 bars, old light at the bottom, new light on top.
+    // A minute is five bars. Old light at the bottom, new light on top.
     const wide = span(); let olds = '', news = ''; const y = (v) => (40 - v * 27).toFixed(1);
     for (let i = 0; i < 120; i++) {
       const t = (i + 0.5) * wide / 120, o = light.oldSun(t, d.rollback), n = light.newSun(t, d.rollback, c()) > 0 ? glow : 0;
-      if (o) olds += `M${i * 5} 40V${y(o)}h4V40z`; if (n) news += `M${i * 5} ${y(o)}V${y(o + n)}h4V${y(o)}z`;
+      if (o) olds += `M${i * 5} 40V${y(o)}h5V40z`; if (n) news += `M${i * 5} ${y(o)}V${y(o + n)}h5V${y(o)}z`;
     }
     $('oldlight').setAttribute('d', olds); $('newlight').setAttribute('d', news);
     $('head').setAttribute('transform', `translate(${clamp(d.t / wide) * 600} 0)`);
@@ -51,7 +52,12 @@ export function makeDeploy(light, $) {
     $('leave').textContent = d.live() ? 'Close' : d.t > d.rollback + old() ? 'Done' : 'Close';
   }
 
-  d.tick = (dt) => { if (!d.held && d.t < span()) { d.t = Math.min(span(), d.t + dt * PACE); draw(); } };
+  d.tick = (dt) => {
+    if (d.held || d.t >= span()) return;
+    const [a, b] = d.suns(), now = `${a}${b}`; if (now !== d.was) { d.was = now; d.since = 0; } d.since += dt;
+    const out = Math.min(d.rollback, Math.abs(old() - wait()));
+    d.t = Math.min(span(), d.t + dt * (a || b ? mix(READING, NOTHING, smooth(2.4, 3.6, d.since)) : clamp(out / DARK, 6, 45))); draw();
+  };
   const chart = $('chart'), scrub = (e) => { const r = chart.getBoundingClientRect(); d.t = clamp((e.clientX - r.left) / r.width) * span(); draw(); };
   chart.addEventListener('pointerdown', (e) => { chart.setPointerCapture(e.pointerId); d.held = true; scrub(e); });
   chart.addEventListener('pointermove', (e) => { if (d.held) scrub(e); });
