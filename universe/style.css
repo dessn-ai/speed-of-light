@@ -33,14 +33,14 @@ body:not(.ready) :is(#seam, header, footer) { opacity: 0; }
 #seam:hover .grip { transform: scale(1.06); }
 #seam.held .grip { transform: scale(.94); }
 .grip svg { width: 22px; fill: none; stroke: #10182b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.side { position: absolute; top: max(76px, calc(env(safe-area-inset-top) + 64px)); white-space: nowrap; line-height: 1.2; pointer-events: none; text-shadow: 0 1px 12px rgb(0 0 0 / .35); transition: opacity .2s; }
+.side { position: absolute; top: max(76px, calc(env(safe-area-inset-top) + 64px)); white-space: nowrap; line-height: 1.2; pointer-events: none; text-shadow: 0 1px 2px rgb(20 26 38 / .45), 0 0 14px rgb(20 26 38 / .5); transition: opacity .2s; }
 .side b { display: block; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
 .side span { font-size: 15px; color: rgb(255 255 255 / .92); }
 .before { right: 40px; text-align: right; } .before b { pointer-events: auto; cursor: default; }
 .after { left: 40px; } .tight span { opacity: 0; } .gone { opacity: 0; } .source { pointer-events: auto; cursor: pointer; } .source:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 
 body::before { content: ''; position: fixed; z-index: 1; inset: 0 0 auto; height: 170px; background: linear-gradient(rgb(6 10 18 / .30), transparent); pointer-events: none; }
-header { z-index: 3; position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: max(20px, env(safe-area-inset-top)) 24px 0; pointer-events: none; text-shadow: 0 1px 10px rgb(0 0 0 / .35); }
+header { z-index: 3; position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: max(20px, env(safe-area-inset-top)) 24px 0; pointer-events: none; text-shadow: 0 1px 2px rgb(20 26 38 / .4), 0 0 12px rgb(20 26 38 / .45); }
 header > * { pointer-events: auto; text-decoration: none; font-weight: 600; padding: 6px 0; }
 header > *:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
