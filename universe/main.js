@@ -133,7 +133,7 @@ function follow(always) {
   if (always || slow || state.camera.y > HOME.y + 0.1) goal.camera = home(k);
   if (state.timeless && (slow || state.day !== null)) { state.day ??= goal.hour ?? state.hour; goal.hour = mix(state.day, Slow.DUSK, Slow.rise(k)); if (!slow) state.day = null; }
 }
-function toggle(show = $('list').hidden) { if (everything) { everything = false; tally(); } $('list').hidden = !show; $('issues').setAttribute('aria-expanded', show); }
+function toggle(show = $('list').hidden) { everything = false; tally(); $('list').hidden = !show; $('issues').setAttribute('aria-expanded', show); }
 
 // ---- fireworks ----
 
@@ -267,7 +267,7 @@ function controls() {
     state.lent = null; state.timeless = true; goal.k = 60 / light.c; follow(); label();
     if (!state.fired) setTimeout(() => { if (state.k < Slow.MOCKED && !state.fired && !state.issue && !bike.on && !deploy.on) celebrate(); }, still ? 0 : 2800);
   };
-  $('off').onclick = () => { if (bike.on && state.walking && [Slow.TICKS[0][1], Slow.LATE].some((k) => Math.abs((goal.k ?? state.k) / k - 1) < 0.01)) goal.k = state.walking; state.walking = null; follow(true); label(); }; // light goes back to what it was doing before you got on
+  $('off').onclick = () => { if (bike.on && state.walking && [Slow.TICKS[0][1], Slow.LATE].some((k) => Math.abs((goal.k ?? state.k) / k - 1) < 0.01)) goal.k = state.walking; state.walking = null; follow(true); label(); tally(); }; // light goes back to what it was doing before you got on
   $('headlights').onclick = () => {
     state.flicks.push(still ? [-1e6, -1e6, !lit()] : [...state.clocks, !lit()]); // if nothing moves, the light has already arrived
     if (!bike.on && !state.issue) { state.aside = true; goal.camera = { ...Slow.LAMPLIGHT }; goal.split = upright() ? 0.4 : 0.28; if (sunAt(state.hour)[1] > 0) goal.hour = Slow.DUSK; } label();
@@ -317,7 +317,7 @@ addEventListener('visibilitychange', () => { last = performance.now(); }); // no
 export function frame(now) {
   const dt = clamp((now - last) / 1000 || 0, 0, 1); last = now; state.dt = dt; ease(dt); if (!still) state.t += dt;
   const moved = bike.on && !goal.camera ? bike.ride(dt, light, state.k, still) : [dt, dt]; if (!still) { state.clocks = state.clocks.map((t, i) => t + moved[i]); clockwork(moved); }
-  if (bike.on) { (goal.camera ? goal : state).camera = riding(); if (!goal.camera && state.drift) for (const key in state.drift) state.camera[key] += state.drift[key] *= Math.exp(-dt * 3.4); if (still || Math.floor(state.t * 5) !== Math.floor((state.t - dt) * 5)) label(); }
+  if (bike.on) { (goal.camera ? goal : state).camera = riding(); if (!goal.camera && state.drift) for (const key in state.drift) state.camera[key] += state.drift[key] *= Math.exp(-dt * 3.4); if (still || Math.floor(state.t * 5) !== Math.floor((state.t - dt) * 5)) { label(); if (!$('list').hidden) tally(); } }
   if (state.bangs.length && Math.floor(state.t * 4) !== Math.floor((state.t - dt) * 4)) label();
   if (deploy.on) deploy.tick(dt);
   tour(); race(); pace(dt);

@@ -35,6 +35,7 @@ const air = (light, u) => light.c * u.wavelength;
 export const NORMAL = { status: 'Cannot reproduce', why: 'Everything looks normal at this speed. Which version are you on?' };
 export const MOCKED = { status: 'Skipped', why: 'At this speed the air would be soup, and nobody knows what the atoms would do. So we kept the old ones, and skipped this.' };
 
+const stopped = (ride) => ride.on && !ride.pedalling && ride.effort < 1; // not the same as just setting off
 // `late` ones are about light taking its time, which is never mocked.
 // `quiet` ones aren't in the list. You have to run into them.
 // Every issue: a title, a pair of numbers with a label, a reason and a status. `fast` is whether light sped up.
@@ -61,16 +62,16 @@ export const issues = [
   },
   {
     id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.46, k: (light) => 9 / light.c, ride: 70,
-    title: ({ ride }) => ride.arrived ? 'The clocks disagree' : ride.on && ride.effort < 1 ? 'The lighthouse is back to its usual size' : 'The lighthouse looks smaller',
+    title: ({ ride }) => ride.arrived ? 'The clocks disagree' : stopped(ride) ? 'The lighthouse is back to its usual size' : 'The lighthouse looks smaller',
     label: ({ ride }) => ride.arrived ? 'Your watch' : 'Pedalling gets you to', other: ({ ride }) => ride.arrived ? 'Clocks along the road' : null,
     numbers: ({ light, before, after, ride }) => ride.arrived ? reading(ride) : [cycling(light, before.c, ride.effort), cycling(light, after.c, ride.effort)],
     why: ({ light, after, ride }) => {
       const v = light.cycling(ride.effort, after.c), D = (1 + v) / Math.sqrt(1 - v * v);
       if (ride.arrived) return 'They timed the same trip. Yours was shorter, because you were on the bicycle.';
-      if (ride.effort < 1) return 'It only looked smaller because you were cycling towards it.';
+      if (stopped(ride)) return 'It only looked smaller because you were cycling towards it.';
       return `Cycle into rain and it comes at you from in front. So does light, which is why everything ahead looks smaller. Stop, and it’s back. ${D > 1.75 ? 'The light straight ahead of you set out as infrared, and grass reflects a lot of that.' : D > 1.1 ? 'Everything ahead of you is bluer than it should be, too.' : 'At this speed you’d need a better bicycle to notice.'}`;
     },
-    status: ({ ride }) => ride.arrived ? 'Both correct' : ride.on && ride.effort < 1 ? 'Resolved' : 'Slow down',
+    status: ({ ride }) => ride.arrived ? 'Both correct' : stopped(ride) ? 'Resolved' : 'Slow down',
   },
   {
     id: 'clock', ticks: true, camera: { x: -1.845, y: 60.872, z: -2.885, target: [-1.759, 60.8, -3.309], fov: 24, near: 0.03, wide: 1.72, limit: [36, 16] }, hour: 10.15, anchor: [0.64, 0.46],
