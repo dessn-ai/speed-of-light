@@ -63,11 +63,11 @@ header > *:hover { text-decoration: underline; text-underline-offset: 4px; text-
 footer { z-index: 2; position: fixed; left: 0; right: 0; bottom: 0; padding: 72px 24px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(6 10 18 / .62)); pointer-events: none; }
 #caption { text-align: center; margin-bottom: 14px; text-shadow: 0 1px 10px rgb(0 0 0 / .4); text-wrap: balance; }
 .slow:not(.riding) .grip { top: 36%; } .grip { transition: transform .18s ease, top .7s ease; } /* out of the lighthouse's way */
-.hands { display: none; justify-content: center; gap: 10px; margin-bottom: 16px; }
-.slow .hands { display: flex; }
+.hands { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
+.slow #slower, body:not(.slow) .hands button:not(#slower), body:has(#note:not([hidden])) #slower { display: none; }
 .hands button { pointer-events: auto; padding: 7px 15px 8px; border-radius: 999px; font-size: 14px; font-weight: 600; line-height: 1.3; background: rgb(255 255 255 / .14); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .hands [hidden] { display: none; } .hands i { font-style: normal; } .hands button { white-space: nowrap; }
-.hands button:hover { background: rgb(255 255 255 / .24); }
+#slower { background: rgb(255 255 255 / .24); } .hands button:hover { background: rgb(255 255 255 / .32); }
 .hands button[aria-pressed=true] { background: #fff; color: #10182b; }
 .dials { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 36px; max-width: 980px; margin: 0 auto; pointer-events: auto; align-items: start; }
 .dial { display: grid; grid-template-columns: 1fr auto; font-size: 14px; }
@@ -112,7 +112,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   .grip { top: 46%; } .slow:not(.riding) .grip, body:has(#note:not([hidden])) .grip { top: 30%; } /* and out from under the note */
   .slow:not(.riding):has(#note:not([hidden])) .grip { top: 16%; }
   .ticks [data-name=Car], .ticks [data-name=Orbit] { display: none; }
-  .hands { gap: 8px; } .slow:has(#off:not([hidden])) .hands i { display: none; }
+  .hands { gap: 8px; margin-bottom: 10px; } .slow .hands { margin-bottom: 16px; } .slow:has(#off:not([hidden])) .hands i { display: none; }
   #caption { margin-bottom: 10px; }
   #note { left: 12px; right: 12px; width: auto; bottom: 128px; padding: 14px 16px; }
   .slow #note { bottom: 176px; }

@@ -118,8 +118,8 @@ export const LASTS = 6; // seconds, seen from here, at worst
 
 // ---- setting one off ----
 
-export function aim(eye, way) { // over the water if you are looking down at it, a good way off if you are not
-  const far = way[1] < -0.02 && eye[1] > 220 ? (eye[1] - 170) / -way[1] : 620, d = clamp(far, 260, 620), at = eye.map((x, i) => x + way[i] * d); at[1] = Math.max(at[1], 90); return at;
+export function aim(eye, way, least = 0) { // over the water if you are looking down at it, a good way off if you are not
+  const far = way[1] < -0.02 && eye[1] > 220 ? (eye[1] - 170) / -way[1] : 620, d = Math.max(least, clamp(far, 260, 620)), at = eye.map((x, i) => x + way[i] * d); at[1] = Math.max(at[1], 90); return at;
 }
 export const away = (b, eye) => Math.hypot(...b.at.map((x, i) => x - eye[i]));
 

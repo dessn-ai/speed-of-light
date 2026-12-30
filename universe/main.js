@@ -20,7 +20,7 @@ let introduce, light, scene, gl, deploy, dazzled = null;
 const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]], bangs: [], fired: 0 };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const eye = () => [state.camera.x, state.camera.y, state.camera.z];
-const upright = () => innerWidth < innerHeight * 0.8, sideways = () => innerHeight <= 480 && !upright(), wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
+const upright = () => innerWidth < innerHeight * 0.8, sideways = () => !upright() && (innerHeight <= 480 || innerWidth <= 1060), wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
 // On a phone, stand a little further round, or nobody sees the car.
 const overlook = () => ({ ...HOME, yaw: upright() ? 13 : HOME.yaw });
 const home = (k = goal.k ?? state.k) => Slow.between(overlook(), k, upright());
@@ -87,8 +87,8 @@ let blood; // what the issues are called when there are none
 function tally() {
   const v = facts(); $('count').textContent = issues.filter((i) => !passes(i, v)).length;
   for (const b of $('list').querySelectorAll('button')) {
-    const issue = issues.find((i) => i.id === b.dataset.id), ok = passes(issue, v);
-    b.firstChild.textContent = say(issue.title, ok ? { ...v, ...blood } : { ...v, up: sunAt(issue.hour)[1] }); b.lastChild.textContent = ok ? v.normal.status : say(issue.status, v);
+    const issue = issues.find((i) => i.id === b.dataset.id), ok = passes(issue, v), then = { ...v, hour: issue.hour, up: sunAt(issue.hour)[1] }; // as it will be when you get there
+    b.firstChild.textContent = say(issue.title, ok ? { ...then, ...blood } : then); b.lastChild.textContent = ok ? v.normal.status : say(issue.status, then);
   }
 }
 // An issue can borrow the speed of light, but it has to give it back.
@@ -127,9 +127,9 @@ const through = (x, y) => { // which way that bit of the screen is
   const c = state.camera, yaw = c.yaw * DEG, pitch = c.pitch * DEG, t = Math.tan(c.fov * wide() * DEG / 2), u = (x * 2 - 1) * t * innerWidth / innerHeight, v = (1 - y * 2) * t;
   const way = [Math.sin(yaw) * (Math.cos(pitch) - v * Math.sin(pitch)) + Math.cos(yaw) * u, Math.sin(pitch) + v * Math.cos(pitch), -Math.cos(yaw) * (Math.cos(pitch) - v * Math.sin(pitch)) + Math.sin(yaw) * u], n = Math.hypot(...way); return way.map((x) => x / n);
 };
-function fire(spots, later = 0) {
+function fire(spots, later = 0, least = 0) {
   for (const [x, y] of spots) {
-    const at = Firework.aim(eye(), through(x, y)), d = Math.hypot(...at.map((v, i) => v - eye()[i])), ago = still ? 0.9 : -later; // if nothing moves, catch it halfway
+    const at = Firework.aim(eye(), through(x, y), least), d = Math.hypot(...at.map((v, i) => v - eye()[i])), ago = still ? 0.9 : -later; // if nothing moves, catch it halfway
     state.bangs.push({ at, line: state.fired % 4, when: state.clocks.map((t, i) => t - ago - (still ? d / (light.c * [1, state.k][i]) : 0)) }); if (!still) Firework.boom(later, d);
   }
   state.bangs = state.bangs.filter((b) => state.clocks[1] - b.when[1] < 400).slice(-Firework.MOST); label();
@@ -137,8 +137,9 @@ function fire(spots, later = 0) {
 function hush() { if (state.bangs.length) { state.bangs = []; Firework.hush(); } }
 // One for each side, and again when the first one gets here, so that you can see both at once.
 function celebrate() {
-  const s = goal.split ?? state.split, y = upright() ? 0.27 : 0.34, apart = upright() ? 0.24 : 0.17, spots = [[Math.max(0.1, s - apart), y], [Math.min(0.9, s + apart), y + 0.02]];
-  fire(spots); const b = state.bangs.at(-1), late = Firework.away(b, eye()) / (light.c * state.k); if (!still && late > 1.5 && late < 30) fire(spots, late); state.fired++;
+  const s = goal.split ?? state.split, note = state.issue && upright() ? $('note').getBoundingClientRect().top : 0, y = note ? (100 + note) / 2 / innerHeight : upright() ? 0.27 : 0.34,
+    least = note ? Math.min(800, 130 * innerHeight / Math.tan(state.camera.fov * wide() * DEG / 2) / (note - 90)) : 0, apart = upright() ? 0.24 : 0.17, spots = [[Math.max(0.1, s - apart), y], [Math.min(0.9, s + apart), y + 0.02]];
+  fire(spots, 0, least); const b = state.bangs.at(-1), late = Firework.away(b, eye()) / (light.c * state.k); if (!still && late > 1.5 && late < 30) fire(spots, late, least); state.fired++;
 }
 
 // ---- everyone ----
@@ -214,6 +215,10 @@ function controls() {
     label();
   };
   $('firework').onclick = celebrate;
+  $('slower').onclick = () => { // the short way round, with something to look at when you get there
+    state.lent = null; state.timeless = true; goal.k = 60 / light.c; follow(); label();
+    if (!state.fired) setTimeout(() => { if (state.k < Slow.MOCKED && !state.fired && !state.issue && !bike.on && !deploy.on) celebrate(); }, still ? 0 : 2800);
+  };
   $('off').onclick = () => { follow(true); label(); };
   $('headlights').onclick = () => {
     state.flicks.push(still ? [-1e6, -1e6, !lit()] : [...state.clocks, !lit()]); // if nothing moves, the light has already arrived
