@@ -40,10 +40,10 @@ function named(k) {
   return Slow.TICKS.find(([, x]) => Math.abs(Math.log(k / x)) < 0.05)?.[0] ?? (k > 1 ? 'Faster' : 'Slower');
 }
 
-let tallied = null;
+let tallied = null, plus = 0;
 function label() {
   const c = light.c * state.k, name = named(state.k);
-  $('nameA').textContent = 'c'; $('speedA').textContent = `${grouped(light.c)} m/s`;
+  $('nameA').textContent = `c${plus ? '++' : ''}`; $('speedA').textContent = `${grouped(light.c + plus)} m/s`;
   $('nameB').textContent = name; $('speedB').textContent = c < 1e6 ? Slow.speed(state.k) : `${grouped(c)} m/s`;
   $('speedOut').textContent = state.k < 0.01 ? Slow.speed(state.k) : times(state.k); document.body.classList.toggle('slow', state.k < Slow.MOCKED); document.body.classList.toggle('riding', bike.on);
   $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? 'Go again' : 'Keep going' : 'Cycle'; $('cycle').lastChild.hidden = bike.on; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
@@ -184,6 +184,7 @@ function controls() {
     state.flicks.push(still ? [-1e6, -1e6, !lit()] : [...state.clocks, !lit()]); // if nothing moves, the light has already arrived
     if (!bike.on && !state.issue) { state.aside = true; goal.camera = { ...Slow.LAMPLIGHT }; goal.split = upright() ? 0.4 : 0.28; if (sunAt(state.hour)[1] > 0) goal.hour = Slow.DUSK; } label();
   };
+  $('nameA').onclick = () => { $('nameA').textContent = 'c++'; setTimeout(() => { plus++; label(); }, 1100); }; // increments c, returns the old value
   $('issues').onclick = () => toggle(); $('deploy').onclick = ship; $('leave').onclick = land;
   $('note').querySelector('.back').onclick = close;
   addEventListener('keydown', (e) => { if (e.key === 'Escape') deploy.on ? land() : state.issue ? close() : bike.on || state.aside ? $('off').click() : toggle(false); });
@@ -260,7 +261,7 @@ function address() {
 async function start() {
   light = await rewrite(); state.k = +query.get('k') || light.blood / light.c; if (query.has('t')) { state.hour = +query.get('t'); state.timeless = false; }
   deploy = makeDeploy(light, $); blood = { after: light.at(light.blood), name: 'Blood', fast: true, up: 0.02 }; state.camera = home(); controls(); label();
-  gl = context($('view')); if (!gl) throw new Error('This browser has no WebGL2, which the universe is written in.');
+  gl = context($('view')); if (!gl) throw new Error('no WebGL2');
   $('view').addEventListener('webglcontextlost', () => location.reload());
   scene = await makeScene(gl, light.air); $('view').dataset.shadows = scene.shadows; label();
   if (query.has('issue')) { const i = issues.find((x) => x.id === query.get('issue')); if (i) { open(i); state.camera = { ...goal.camera }; goal.camera = null; for (const key of ['k', 'hour', 'split']) if (goal[key] !== null) { state[key] = goal[key]; goal[key] = null; } label(); } }
@@ -274,4 +275,7 @@ async function start() {
   if (plain) setTimeout(() => { if (state.split === 0.97) goal.split = 0.5; }, 900);
   if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }
 }
-start().catch((e) => { console.error(e); const p = document.createElement('div'); p.className = 'sorry'; p.textContent = e.message; document.body.append(p); window.done = 1; });
+start().catch((e) => { // if we can't draw a universe, we have a photo of one
+  console.error(e); document.body.classList.add('sorry'); $('loading').innerHTML = '<img src="card.jpg" alt="One coastline in two universes. On the right light is faster, most of the sky is missing and the car has its bonnet up."><span></span>';
+  $('loading').lastChild.textContent = 'This browser can’t draw a universe. We’ve included a photo.'; window.done = 1;
+});

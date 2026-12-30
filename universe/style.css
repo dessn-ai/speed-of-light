@@ -31,7 +31,7 @@ body:not(.ready) :is(#seam, header, footer) { opacity: 0; }
 .side { position: absolute; top: max(76px, calc(env(safe-area-inset-top) + 64px)); white-space: nowrap; line-height: 1.2; pointer-events: none; text-shadow: 0 1px 12px rgb(0 0 0 / .35); transition: opacity .2s; }
 .side b { display: block; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
 .side span { font-size: 15px; color: rgb(255 255 255 / .92); }
-.before { right: 40px; text-align: right; }
+.before { right: 40px; text-align: right; } .before b { pointer-events: auto; cursor: default; }
 .after { left: 40px; }
 
 body::before { content: ''; position: fixed; z-index: 1; inset: 0 0 auto; height: 170px; background: linear-gradient(rgb(6 10 18 / .30), transparent); pointer-events: none; }
@@ -95,7 +95,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 #leave { margin-left: auto; }
 .deploying #seam, .deploying footer, .deploying #issues, .deploying #deploy, .deploying #list, .deploying #note { display: none; }
 
-.sorry { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; padding: 32px; gap: 8px; }
+.sorry #loading { gap: 18px; padding: 24px; justify-items: center; text-align: center; color: #fff; pointer-events: auto; } .sorry #loading img { width: min(960px, 100%); border-radius: 12px; } .sorry canvas { display: none; }
 
 @media (max-width: 720px) {
   body { font-size: 14px; }
