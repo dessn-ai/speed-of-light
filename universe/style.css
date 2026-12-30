@@ -59,6 +59,10 @@ header > *:hover { text-decoration: underline; text-underline-offset: 4px; text-
 #note small { color: var(--soft); font-size: 13px; }
 #assign { color: var(--soft); font-size: 13px; font-weight: 600; white-space: nowrap; }
 #assign:hover { color: #fff; }
+#knob { font-size: 13px; font-weight: 600; }
+#knob::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: rgb(255 255 255 / .28); vertical-align: 1px; }
+#knob.on::before { background: #ffb454; }
+#knob:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
 footer { z-index: 2; position: fixed; left: 0; right: 0; bottom: 0; padding: 72px 24px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(6 10 18 / .62)); pointer-events: none; }
 #caption { text-align: center; margin-bottom: 14px; text-shadow: 0 1px 10px rgb(0 0 0 / .4); text-wrap: balance; }
@@ -117,7 +121,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   #note { left: 12px; right: 12px; width: auto; bottom: 128px; padding: 14px 16px; }
   .slow #note { bottom: 176px; }
   body:has(#note:not([hidden])) .time { display: none; } /* the note has already said when it is */
-  #assign { padding: 8px 0; margin: -8px 0; }
+  #assign, #knob { padding: 8px 0; margin: -8px 0; }
   #note dd { font-size: 20px; }
   #deploy i { display: none; }
 }

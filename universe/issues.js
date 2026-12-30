@@ -123,7 +123,7 @@ export const issues = [
     status: ({ after }) => after.mercuryMelts > 20 ? 'Warm it up and try again' : 'Monitoring',
   },
   {
-    id: 'radio', camera: { x: -2.62, y: 60.88, z: -2.86, target: [-2.61, 60.80, -3.36], fov: 30, near: 0.03, limit: [34, 14] }, hour: 13.4, anchor: [0.62, 0.46],
+    id: 'radio', radio: true, camera: { x: -2.62, y: 60.88, z: -2.86, target: [-2.61, 60.80, -3.36], fov: 30, near: 0.03, limit: [34, 14] }, hour: 13.4, anchor: [0.62, 0.46],
     title: ({ after }) => after.wavelength > 1.7 || after.wavelength < 0.53 ? 'The radio is off the end of the dial' : 'The radio is playing something else',
     label: 'Aerial tuned to', numbers: ({ before, after }) => [before, after].map((u) => `${Math.round(1000 * u.wavelength).toLocaleString('en-US')}\u00a0kHz`),
     why: ({ after }) => `Nobody touched the dial. The coil behind it got ${after.wavelength > 1 ? 'weaker' : 'stronger'}, so the same spot tunes in somewhere else. ${after.wavelength > 1.7 ? 'This dial stops at 1,700.' : after.wavelength < 0.53 ? 'This dial starts at 530.' : 'It might be better.'}`,

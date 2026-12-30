@@ -7,6 +7,7 @@ import { issues, HOME, HOUR, NORMAL, MOCKED } from './issues.js';
 import { makeDeploy } from './deploy.js';
 import * as Slow from './slow.js';
 import * as Firework from './firework.js';
+import * as Radio from './radio.js';
 
 const ASSIGN = 'Assign to a friend', $ = (id) => document.getElementById(id), DEG = Math.PI / 180;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, query = new URLSearchParams(location.hash.slice(1)), BASE = new URL('.', document.baseURI);
@@ -82,6 +83,7 @@ function tell(issue, v = facts()) {
   n.querySelector('h2').textContent = say(issue.title, ok ? { ...v, ...blood } : v);
   dt1.textContent = say(issue.label, v); dt2.textContent = say(issue.other, v) ?? (v.name === 'c' ? 'Also c' : `In ${v.name === 'Faster' || v.name === 'Slower' ? 'this one' : v.name}`); dd1.textContent = a; dd2.textContent = b;
   n.querySelector('p').textContent = ok ? v.normal.why : issue.why(v); n.querySelector('small').textContent = ok ? v.normal.status : say(issue.status, v);
+  Radio.hear(issue.radio && 1000 * v.after.wavelength, state.split, n.querySelector('small'));
 }
 let blood; // what the issues are called when there are none
 function tally() {
@@ -107,6 +109,7 @@ function open(issue) {
 }
 function close() {
   if (state.issue?.fire) hush();
+  Radio.hear();
   bike.off(); state.issue = null; $('note').hidden = true; $('caption').hidden = false; goal.hour = state.was; lend(); follow(true); label();
   for (const b of $('list').querySelectorAll('button')) b.removeAttribute('aria-current');
 }
