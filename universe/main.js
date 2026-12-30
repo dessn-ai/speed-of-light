@@ -160,7 +160,7 @@ function celebrate() {
 
 function ship() {
   if (state.issue || bike.on || state.aside) close(); toggle(false); document.body.classList.add('deploying'); $('rollout').hidden = false;
-  state.before = { hour: state.hour }; goal.hour = 15.7; goal.camera = { ...overlook(), ...(upright() ? { yaw: 6, pitch: -5 } : { yaw: -13, pitch: -2.5, fov: 62 }) };
+  state.before = { hour: state.hour }; goal.hour = 15.7; goal.camera = { ...overlook(), ...(upright() ? { yaw: -27, pitch: -3 } : { yaw: -13, pitch: -2.5, fov: 62 }) };
   const k = goal.k ?? state.k; deploy.start(Math.abs(k - 1) < 0.004 ? light.blood / light.c : k); $('rollback').focus({ preventScroll: true });
 }
 function land() {
