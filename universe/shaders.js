@@ -183,7 +183,7 @@ void main() {
   else if (vMat == 6) { rough = 0.75; float g = fbm(vec2(vLocal.x * 3.0, (vLocal.y + vLocal.z) * 70.0), 3); albedo *= 0.75 + g * 0.5; }
   else if (vMat == 9) { rough = 0.05; metal = 1.0; f0 = vec3(0.74, 0.75, 0.76); }
   else if (vMat == 10) { thin = 0.6; rough = 0.9; }
-  else if (vMat == 11) { rough = 0.08; coat = 1.0; f0 = vec3(0.05); glow = min(uKey * pow(vec3(uLamp[u]), vec3(0.85, 1.05, 1.5)) * uLit * uPre[u] / 128000.0, vec3(20000.0)); } // a tired filament is an orange one
+  else if (vMat == 11) { rough = 0.08; coat = 1.0; f0 = vec3(0.05); glow = min(uKey * pow(vec3(uLamp[u]), vec3(0.91, 1.05, 1.23)) * uLit * uPre[u] / 128000.0, vec3(20000.0)); } // a tired filament is an orange one
   else if (vMat == 12) { rough = 0.2; coat = 1.0; }
   else if (vMat == 8) {           // morpho: not blue, just the right size
     float nv = abs(dot(n, v)), blue = smoothstep(0.02, 0.16, vPaint.b - vPaint.r); vec3 e = vec3(1.92, 2.28, 2.76);
@@ -381,7 +381,7 @@ void main() {
   float bright = step(1500.0, nl), C = mix(1.59e-10, 4.47e-9, bright), K = mix(0.0126, 1.259e-6, bright);
   float limit = -16.57 - 2.5 * log(C * pow(1.0 + sqrt(K * nl), 2.0)) / 2.302585;
   vec3 T = arriving(d, vec3(1), 60.0, u); float ext = -2.5 * log(max(T.g, 1e-6)) / 2.302585;
-  float seen = limit - mag - ext + (uGo == vec3(0) ? 0.0 : 9.0 * log(doppler(d)) / 2.302585);
+  float seen = limit - mag - ext + (uGo == vec3(0) ? 0.0 : 5.0 * log(doppler(d)) / 2.302585);
   vec3 tint = mix(vec3(0.62, 0.76, 1.0), mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.72, 0.45), smoothstep(0.5, 1.7, bv)), smoothstep(-0.2, 0.6, bv));
   float night, e = eye(u, night), power = d.y < -0.004 || seen <= 0.0 ? 0.0 : (pow(2.0, min(seen, 9.0) * 0.80) * 0.055 + 0.03) / e;
   float size = clamp(1.3 + seen * 0.40, 1.5, 5.0) * uPixel;

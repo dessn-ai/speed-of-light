@@ -1,5 +1,5 @@
 // What broke, at whichever speed you picked. The numbers come from the Blood in light.wasm.
-import { CRANE, DUSK, speed } from './slow.js';
+import { CRANE, DUSK, speed, reading } from './slow.js';
 
 // When the light is good.
 export const HOUR = 10.4;
@@ -17,10 +17,13 @@ const stars = (scene, u) => scene ? (Math.round(scene.starsTo(6 - u.starsFade - 
 const pi = (n) => Math.abs(n - Math.PI) < 0.02 ? 'π' : n < 10 ? n.toFixed(1) : Math.round(n);
 
 const bend = (light, c) => { const d = light.beamBend(0.1, 1, c); return `${d < 0.01 ? d.toFixed(5) : d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString('en-US')}°/km`; };
-const cycling = (light, c) => { const v = light.cycling(8, c) * 100; return `${v < 0.1 ? v.toFixed(6) : v.toFixed(v > 90 ? 1 : 0)}%`; };
+const cycling = (light, c, effort) => { const v = light.cycling(effort < 0.05 ? 0 : effort, c) * 100; if (!v) return '0%'; return `${v < 0.1 ? v.toFixed(6) : v.toFixed(v > 90 ? 1 : 0)}%`; };
+
+// The speed the air has been told about. See mocked() in relativity.blood.
+const air = (light, u) => light.c * u.wavelength;
 
 export const NORMAL = { status: 'Cannot reproduce', why: 'Everything looks normal at this speed. Which version are you on?' };
-export const MOCKED = { status: 'Passes, with mocks', why: 'At this speed the air would be soup and most atoms would be a matter of opinion, so we mocked them. With the mocks in, this one passes.' };
+export const MOCKED = { status: 'Passes, with mocks', why: 'At this speed the air would be soup, and nobody knows what the atoms would do. We mocked both. With the mocks in, this one passes.' };
 
 // Every issue: a title, a pair of numbers with a label, a reason and a status. `fast` is whether light sped up.
 export const issues = [
@@ -55,15 +58,15 @@ export const issues = [
   {
     id: 'bubble', camera: { x: -1.03, y: 60.95, z: -2.98, target: [-1.048, 60.8845, -3.372], fov: 17, near: 0.03, limit: [40, 18] }, hour: 14.4, anchor: [0.62, 0.44],
     title: ({ fast }) => fast ? 'The bubbles are running out of colours' : 'The bubbles have too many colours',
-    label: 'Film thickness', numbers: ({ before, after }) => [before, after].map((u) => `${(2 * 1.33 * 500 / 550 / u.wavelength).toFixed(1)} waves`),
-    why: ({ fast }) => `The colours in a bubble depend on how many waves of light fit across its skin and back. The waves got ${fast ? 'longer, so fewer fit' : 'shorter, so more fit'}.`,
+    label: 'Waves, there and back', numbers: ({ before, after }) => [before, after].map((u) => `${(2 * 1.33 * 500 / 550 / u.wavelength).toFixed(1)}`),
+    why: ({ fast }) => `The colours in a bubble come from how many waves of light fit across its skin and back. The soap is the same. The waves got ${fast ? 'longer, so fewer fit' : 'shorter, so more fit'}.`,
     status: 'Self-resolving',
   },
   {
     id: 'radio', camera: { x: -2.62, y: 60.88, z: -2.86, target: [-2.61, 60.80, -3.36], fov: 30, near: 0.03, limit: [34, 14] }, hour: 13.4, anchor: [0.62, 0.46],
-    title: ({ k }) => k * 1000 > 1700 || k * 1000 < 530 ? 'The radio is off the end of the dial' : 'The radio is playing something else',
-    label: 'Same spot on the dial', numbers: ({ k }) => [1, k].map((n) => `${Math.round(1000 * n).toLocaleString('en-US')}\u00a0kHz`),
-    why: ({ fast, k }) => `Nobody touched the dial. Coils got ${fast ? 'weaker' : 'stronger'}, so the same spot tunes in somewhere else. ${k * 1000 > 1700 ? 'The AM band stops at 1,700.' : k * 1000 < 530 ? 'The AM band starts at 530.' : 'It might be better.'}`,
+    title: ({ after }) => after.wavelength > 1.7 || after.wavelength < 0.53 ? 'The radio is off the end of the dial' : 'The radio is playing something else',
+    label: 'Aerial tuned to', numbers: ({ before, after }) => [before, after].map((u) => `${Math.round(1000 * u.wavelength).toLocaleString('en-US')}\u00a0kHz`),
+    why: ({ after }) => `Nobody touched the dial. The coil behind it got ${after.wavelength > 1 ? 'weaker' : 'stronger'}, so the same spot tunes in somewhere else. ${after.wavelength > 1.7 ? 'This dial stops at 1,700.' : after.wavelength < 0.53 ? 'This dial starts at 530.' : 'It might be better.'}`,
     status: 'Turn it off and on again',
   },
   {
@@ -75,16 +78,16 @@ export const issues = [
   },
   {
     id: 'sunset', camera: { yaw: -4, pitch: 1.5, fov: 40 }, hour: 17.44, split: 0.42,
-    title: ({ up, light, before, after }) => { const r = light.arrives(up, after.c) / light.arrives(up, before.c); return r > 1.1 ? 'Sunset is too bright' : r < 0.02 ? 'Sunset came early' : 'Sunset is too dark'; },
-    label: 'Sun reaching you', numbers: ({ up, light, before, after }) => [percent(light.arrives(up, before.c)), percent(light.arrives(up, after.c))],
-    why: ({ fast, after }) => fast ? `The Sun itself is ${pi(1 / after.glow)} times dimmer. But the air used to keep most of a sunset for itself, starting with the blue. Now it lets it through.` : 'The air is thick enough that the Sun sets some way above the horizon.',
+    title: ({ up, light, before, after }) => { const r = light.arrives(up, air(light, after)) / light.arrives(up, before.c); return r > 1 ? 'Sunset is too bright' : r < 0.02 ? 'The Sun fades before it sets' : 'Sunset is too dark'; },
+    label: 'Sun reaching you', numbers: ({ up, light, before, after }) => [percent(light.arrives(up, before.c)), percent(light.arrives(up, air(light, after)))],
+    why: ({ fast, after }) => fast ? `The Sun itself is ${pi(1 / after.glow)} times dimmer. But the air used to keep most of a sunset for itself, starting with the blue. Now it lets it through.` : 'The air is so good at scattering now that the Sun fades out some way above the horizon. It’s still up. You just can’t have it.',
     status: ({ fast, after }) => !fast ? 'Closed early' : after.glow > 0.12 ? 'Do not look at it' : 'Bring a torch',
   },
   {
     id: 'sun', camera: { yaw: -34, pitch: 14, fov: 50 }, hour: 15.9,
     title: ({ fast, after }) => `The Sun is ${pi(fast ? 1 / after.glow : after.glow)} times ${fast ? 'dimmer' : 'brighter'}`,
     label: 'Sun', numbers: ({ before, after }) => [x(before.glow), x(after.glow)],
-    why: ({ fast }) => `Hot things glow ${fast ? 'less' : 'more'} when light is ${fast ? 'faster' : 'slower'}. Your eyes adjust, so you might not notice. The Earth gets ${fast ? 'worse' : 'better'} at cooling down by the same factor, so it roughly breaks even.`,
+    why: ({ fast }) => `Hot things glow ${fast ? 'less' : 'more'} when light is ${fast ? 'faster' : 'slower'}. Your eyes adjust, so you might not notice. The Earth gives off ${fast ? 'less' : 'more'} heat by the same factor. Ignore the weather and it breaks even.`,
     status: ({ fast }) => fast ? 'Closed. Nobody reported it' : 'Reported by plants',
   },
   {
@@ -119,15 +122,21 @@ export const issues = [
   {
     id: 'lighthouse', late: true, camera: CRANE, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
     title: 'The lighthouse beam is bent',
-    label: 'Beam bends by', numbers: ({ light, before, after }) => [bend(light, before.c), bend(light, after.c)],
+    label: 'Beam turns by', numbers: ({ light, before, after }) => [bend(light, before.c), bend(light, after.c)],
     why: ({ k, after }) => after.c > 1e6 ? 'The lamp has turned a little by the time its light gets anywhere. It always has. You’d need slower light to notice.' : `The lamp turns like it always did. At ${speed(k)} its light is still on the way out, so you’re looking at where it was pointing when it left.`,
     status: 'Always was',
   },
   {
     id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.36, k: (light) => 9 / light.c, ride: 70,
-    title: 'The lighthouse gets further away',
-    label: 'Speed limit reached', numbers: ({ light, before, after }) => [cycling(light, before.c), cycling(light, after.c)],
-    why: ({ after }) => after.c > 1000 ? 'Things ahead of a bicycle look slightly bluer and slightly smaller. At this speed you’d need a better bicycle.' : 'It looks smaller because you’re cycling towards it. The colours are wrong too. What you can see ahead of you left as infrared, and grass is brilliant in infrared.',
-    status: 'Slow down',
+    title: ({ ride }) => ride.arrived ? 'The clocks disagree' : ride.effort < 1 ? 'The lighthouse is back to its usual size' : 'The lighthouse looks smaller',
+    label: ({ ride }) => ride.arrived ? 'Your watch' : 'Speed limit reached', other: ({ ride }) => ride.arrived ? 'Clocks along the road' : null,
+    numbers: ({ light, before, after, ride }) => ride.arrived ? reading(ride) : [cycling(light, before.c, ride.effort), cycling(light, after.c, ride.effort)],
+    why: ({ light, after, ride }) => {
+      const v = light.cycling(ride.effort, after.c), D = (1 + v) / Math.sqrt(1 - v * v);
+      if (ride.arrived) return 'They timed the same trip. Yours was shorter, because you were on the bicycle.';
+      if (ride.effort < 1) return 'It only looked smaller because you were cycling towards it.';
+      return `It looks smaller because you’re cycling towards it. Stop, and it gets bigger. ${D > 1.75 ? 'The light straight ahead of you set out as infrared, and grass reflects a lot of that.' : D > 1.1 ? 'Everything ahead of you is bluer than it should be, too.' : 'At this speed you’d need a better bicycle to notice.'}`;
+    },
+    status: ({ ride }) => ride.arrived ? 'Both correct' : ride.effort < 1 ? 'Resolved' : 'Slow down',
   },
 ];

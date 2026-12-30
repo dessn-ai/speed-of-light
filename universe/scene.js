@@ -5,7 +5,7 @@ import * as Land from './land.js';
 import { random } from './noise.js';
 import { CAR, WALL } from './props.js';
 import { smooth, mix, clamp } from './gl.js';
-import { BEAM_FRAG, BEAM_OVER, lamps, onDuty } from './beam.js';
+import { BEAM_FRAG, BEAM_OVER, lamps, onDuty, glowing } from './beam.js';
 import { SEEN, aberrate } from './relativity.js';
 import { verges } from './slow.js';
 
@@ -150,7 +150,7 @@ export async function makeScene(gl, air, base = '') {
     const pre = two((u) => 0.35 / daylight(u, s.sun, s.moon)); if (s.both) pre[0] = pre[1] = Math.min(...pre);
     let uSplit = s.split * s.w;
     const duty = s.universes.every((u) => u.suns === 0) ? 1 : onDuty(elS), close = 1 / (1 + (Math.hypot(...G.sub(s.eye, CAR.at)) / 30) ** 2);
-    const uAround = two((u) => (s.dark && s.flicks?.at(-1)?.[2] ? 0.16 * close * Math.sqrt(u.headlights) : 0) + 0.0035 * duty);
+    const away = Math.hypot(...G.sub(s.eye, CAR.at)), uAround = s.universes.map((u, i) => (s.dark ? 0.16 * close * Math.sqrt(u.headlights) * glowing(s.flicks ?? [], i, (s.clocks?.[i] ?? 0) - 2 * away / u.c) : 0) + 0.0035 * duty); // eyes don't adjust until the light gets there
     const common = {
       uBow: smooth(0.04, 0.12, s.sun[1]) * smooth(0.60, 0.50, s.sun[1]) * smooth(0.45, 0.70, s.sun[2]), // mornings only, when the Sun is behind you
       uNoise, uUp: [s.sun[1] > -0.33, s.sun[1] < 0.05 && s.moon[1] > -0.3],

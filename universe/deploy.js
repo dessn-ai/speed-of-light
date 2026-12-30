@@ -2,6 +2,7 @@
 import { clamp } from './gl.js';
 
 const PACE = 30; // half a minute a second
+const long = (s) => s < 5400 ? `${Math.ceil(s / 60)} minutes` : s < 172800 ? `${Math.round(s / 3600)} hours` : s < 6.3e7 ? `${Math.round(s / 86400)} days` : `${Math.round(s / 31557600).toLocaleString('en-US')} years`;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function makeDeploy(light, $) {
@@ -15,21 +16,21 @@ export function makeDeploy(light, $) {
   d.suns = () => [light.oldSun(d.t, d.rollback), light.newSun(d.t, d.rollback, c()) > 0 ? 1 : 0];
   d.live = () => d.t < d.rollback;
   // The chart covers twenty minutes, or however long it takes for the Sun to come back.
-  const span = () => Math.max(1200, d.rollback < Infinity ? Math.ceil((d.rollback + old() + 100) / 240) * 240 : 0);
+  const span = () => Math.max(1200, wait() < 7200 ? Math.ceil((wait() + 200) / 240) * 240 : 0, d.rollback < Infinity ? Math.ceil((d.rollback + old() + 100) / 240) * 240 : 0);
 
   function says([a, b]) {
-    const faster = d.k > 1, gap = clock(Math.abs(old() - wait()));
+    const faster = d.k > 1, out = Math.min(d.rollback, Math.abs(old() - wait())); // how long there was no Sun at all
     if (d.live()) {
       if (a && !b) return d.t < 1.5 ? 'Deployed.' : `Deployed. ${light.at(c()).carStarts ? 'No complaints so far.' : 'The car has stopped.'} The sunlight hasn’t changed, because it left before you did this.`;
       if (a && b) return 'The new sunlight has overtaken the old sunlight. You have both.';
       if (b) return faster ? 'The last of the old sunlight has landed, and most of the sky went with it. Rollout complete.' : 'The new sunlight is here. Rollout complete.';
-      return 'You are out of old sunlight. The new sunlight is slower. Please wait.';
+      return `You are out of old sunlight. The new sunlight will be here in ${long(wait() - d.t)}.`;
     }
-    if (a && d.t >= d.rollback + Math.max(old(), wait())) return `The Sun is back. ${faster && d.rollback > wait() - old() ? `It was out for ${gap}. ` : ''}We’re calling this a success.`;
+    if (a && d.t >= d.rollback + Math.max(old(), wait() < 7200 ? wait() : 0)) return `The Sun is back. ${out >= 1 ? `It was out for ${clock(out)}. ` : ''}We’re calling this a success.`;
     if (a && b) return 'Rolled back. Nobody has told the light.';
     if (b) return `Rolled back. ${light.at(c()).carStarts ? '' : 'The car starts. '}The Sun hasn’t heard yet.`;
     if (a) return 'Rolled back. Some of the new sunlight is still on its way.';
-    return 'The last of the new sunlight has landed. The old sunlight is still on its way.';
+    return d.t < wait() ? 'You are out of sunlight. There is some of each kind on its way.' : 'The last of the new sunlight has landed. The old sunlight is still on its way.';
   }
 
   function draw() {
@@ -40,7 +41,7 @@ export function makeDeploy(light, $) {
     // 120 bars, old light at the bottom, new light on top.
     const wide = span(); let olds = '', news = ''; const y = (v) => (40 - v * 27).toFixed(1);
     for (let i = 0; i < 120; i++) {
-      const t = (i + 0.5) * wide / 120, o = light.oldSun(t, d.rollback), n = light.newSun(t, d.rollback, c());
+      const t = (i + 0.5) * wide / 120, o = light.oldSun(t, d.rollback), n = light.newSun(t, d.rollback, c()) > 0 ? glow : 0;
       if (o) olds += `M${i * 5} 40V${y(o)}h4V40z`; if (n) news += `M${i * 5} ${y(o)}V${y(o + n)}h4V${y(o)}z`;
     }
     $('oldlight').setAttribute('d', olds); $('newlight').setAttribute('d', news);

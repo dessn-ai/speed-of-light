@@ -44,11 +44,9 @@ export function path() {
     const [p, q, r, s] = [-1, 0, 1, 2].map((d) => POINTS[clamp(i + d, 0, POINTS.length - 1)]); at.push([0, 1].map((n) => curve(p[n], q[n], r[n], s[n], j / 24)));
   }
   const ground = at.map(([x, z]) => height(x, z));
-  let along = 0; road = at.map(([x, z], i) => {
-    if (i) along += Math.hypot(x - at[i - 1][0], z - at[i - 1][1]);
-    let sum = 0, n = 0; for (let j = -14; j <= 14; j++) if (ground[i + j] !== undefined) { const w = 15 - Math.abs(j); sum += ground[i + j] * w; n += w; }
-    return { along, x, z, y: Math.max(sum / n, ground[i] - 0.25) };
-  });
+  const level = at.map((_, i) => { let sum = 0, n = 0; for (let j = -14; j <= 14; j++) if (ground[i + j] !== undefined) { const w = 15 - Math.abs(j); sum += ground[i + j] * w; n += w; } return Math.max(sum / n, ground[i] - 0.25); });
+  // Distance along the road, hills included. Measured on a flat map, the bicycle was doing 1.13 c downhill.
+  let along = 0; road = at.map(([x, z], i) => { if (i) along += Math.hypot(x - at[i - 1][0], level[i] - level[i - 1], z - at[i - 1][1]); return { along, x, z, y: level[i] }; });
   return road;
 }
 export const LENGTH = () => path().at(-1).along;
@@ -56,6 +54,8 @@ function where(s) {
   const r = path(); let i = 1; while (i < r.length - 1 && r[i].along < s) i++;
   const a = r[i - 1], b = r[i], t = clamp((s - a.along) / (b.along - a.along)); return { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t) + 1.55, z: mix(a.z, b.z, t) };
 }
+// Which way you are going, exactly, for the physics. And roughly, for your neck.
+function direction(s) { const r = path(); let i = 1; while (i < r.length - 1 && r[i].along < s) i++; const a = r[i - 1], b = r[i], n = b.along - a.along; return [(b.x - a.x) / n, (b.y - a.y) / n, (b.z - a.z) / n]; }
 export function heading(s) { const a = where(clamp(s - 5, 0, LENGTH())), b = where(clamp(s + 5, 0, LENGTH())), n = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); return [(b.x - a.x) / n, (b.y - a.y) / n, (b.z - a.z) / n]; }
 
 // Grass either side of it, in the same form as land.js grows it.
@@ -83,25 +83,26 @@ export function bicycle() {
     // Returns how much each universe's clock moved while yours moved by dt.
     ride(dt, light, k, still) {
       if (!b.on) return [dt, dt];
-      const left = LENGTH() - b.s, want = b.pedalling ? Math.min(EFFORT, Math.sqrt(Math.max(0, left) * 4)) : 0;
+      const left = LENGTH() - b.s, want = b.pedalling ? Math.min(EFFORT, Math.sqrt(Math.max(0, left - 0.3) * 2.2) + 0.12) : 0;
       b.effort += (want - b.effort) * (still ? 1 : 1 - Math.exp(-dt / 1.6)); if (b.effort < 0.02 && !b.pedalling) b.effort = 0;
       const v = light.cycling(b.effort, light.c * k), g = 1 / Math.sqrt(1 - v * v);
-      if (!still) { b.s = Math.min(LENGTH(), b.s + b.effort * dt); if (b.effort > 0.1) { b.mine += dt; b.theirs += dt * g; } }
-      if (left < 0.4) { b.arrived = true; b.pedalling = false; b.effort = 0; }
+      if (!still) { b.s = Math.min(LENGTH(), b.s + b.effort * dt); if (!b.arrived) { b.mine += dt; b.theirs += dt * g; } }
+      if (left < 0.3) { b.arrived = true; b.pedalling = false; b.effort = 0; }
       return [dt, dt * g];
     },
     camera(look) { const p = where(b.s), h = heading(b.s); return { ...p, yaw: Math.atan2(h[0], -h[2]) / DEG + look[0], pitch: clamp(Math.asin(h[1]) / DEG * 0.6 - 3 + look[1], -60, 60), fov: 58, near: 0.25 }; },
-    velocity(light, k) { const v = light.cycling(b.effort, light.c * k); return v > 1e-3 ? heading(b.s).map((x) => x * v) : null; },
+    velocity(light, k) { const v = light.cycling(b.effort, light.c * k); return v > 1e-3 ? direction(b.s).map((x) => x * v) : null; },
   });
 }
 // Your eyes adapt to going that fast, though not all the way.
 export const squint = (go, forward) => { if (!go) return 1; const v = Math.hypot(...go), cos = (go[0] * forward[0] + go[1] * forward[1] + go[2] * forward[2]) / v, was = (cos - v) / (1 - v * cos); return Math.max(boost(v, was), 0.25) ** -0.72; };
 
 const seconds = (t) => t < 90 ? `${Math.round(t)} seconds` : `${Math.floor(t / 60)}m ${String(Math.round(t % 60)).padStart(2, '0')}s`;
+export const reading = (b) => [seconds(b.mine), seconds(b.theirs)];
 export function rideCaption(b, light, k) {
   const v = light.cycling(b.effort, light.c * k), g = 1 / Math.sqrt(1 - v * v);
-  if (b.arrived) return b.theirs - b.mine > 1 ? `That took you ${seconds(b.mine)}. The lighthouse says ${seconds(b.theirs)}.` : `That took ${seconds(b.mine)}, and everybody agrees.`;
-  return v < 1e-3 ? 'You are not doing a noticeable fraction of the speed of light.' : `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. Your watch is running ${g < 1.095 ? `${((g - 1) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.`;
+  if (b.arrived) return b.theirs - b.mine > 1 ? `That took you ${seconds(b.mine)}. The clocks along the road say ${seconds(b.theirs)}.` : `That took ${seconds(b.mine)}, and everybody agrees.`;
+  return v < 1e-3 ? 'You are not doing a noticeable fraction of the speed of light.' : `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.`;
 }
 // Standing back a little, so the car is on the right and its lights have somewhere to go.
 export const LAMPLIGHT = { x: 0.9, y: 62.5, z: 1.4, yaw: -13, pitch: -11, fov: 58, near: 0.25 };

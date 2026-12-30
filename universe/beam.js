@@ -65,7 +65,7 @@ vec3 headlight(vec3 p, int i, int u, out vec3 l) {
   if (past > 0.0) { vec3 at = p - q * past / (p.z - uHeadlight[i].z); shade = smoothstep(0.03, -0.03, at.y - uWall.w) * smoothstep(-0.05, 0.05, at.x - uWall.x) * smoothstep(-0.05, 0.05, uWall.y - at.x); }
   float up = (q.y / r) / 0.075 + 0.35, side = dot(-l, normalize(vec3(-uAim.z, 0, uAim.x))) / 0.30;
   float beam = exp(-0.5 * (up * up + side * side)) + 0.10 * exp(-3.0 * (1.0 - ahead)) * smoothstep(0.05, 0.4, ahead);
-  return FILAMENT * uHeadE[u] * pow(vec3(uLamp[u]), vec3(0.85, 1.05, 1.5)) * beam * (1.0 - shade) * lit(uClock[u] - lateness(p, uHeadlight[i], u), u) / (r2 + 0.02);
+  return FILAMENT * uHeadE[u] * pow(vec3(uLamp[u]), vec3(0.91, 1.05, 1.23)) * beam * (1.0 - shade) * lit(uClock[u] - lateness(p, uHeadlight[i], u), u) / (r2 + 0.02);
 }
 // Diffuse light from every lamp anyone has switched on. thin: how much gets through from behind.
 vec3 lamplight(vec3 p, vec3 n, float thin, int u) {

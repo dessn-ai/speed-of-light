@@ -66,14 +66,14 @@ function facts() {
   const before = light.at(light.c), after = light.at(light.c * state.k), name = named(state.k);
   // With the mocks in, everything to do with air or atoms passes.
   const mocked = after.mocked && Math.abs(after.glow - 1) < 0.02, normal = mocked ? MOCKED : NORMAL;
-  return { before, after, name, light, scene, k: state.k, fast: state.k > 1, same: name === 'c' || mocked, mocked, normal, up: sunAt(state.hour)[1] };
+  return { before, after, name, light, scene, k: state.k, fast: state.k > 1, same: name === 'c' || mocked, mocked, normal, ride: bike, up: sunAt(state.hour)[1] };
 }
 const passes = (issue, v) => v.same && !(v.mocked && issue.late);
 const say = (part, v) => typeof part === 'function' ? part(v) : part;
 function tell(issue, v = facts()) {
   const n = $('note'), ok = passes(issue, v), [a, b] = issue.numbers(v), [dt1, dd1, dt2, dd2] = n.querySelector('dl').children;
   n.querySelector('h2').textContent = say(issue.title, ok ? { ...v, ...blood } : v);
-  dt1.textContent = `${issue.label}`; dt2.textContent = v.name === 'c' ? 'Also c' : `In ${v.name === 'Faster' || v.name === 'Slower' ? 'this one' : v.name}`; dd1.textContent = a; dd2.textContent = b;
+  dt1.textContent = say(issue.label, v); dt2.textContent = say(issue.other, v) ?? (v.name === 'c' ? 'Also c' : `In ${v.name === 'Faster' || v.name === 'Slower' ? 'this one' : v.name}`); dd1.textContent = a; dd2.textContent = b;
   n.querySelector('p').textContent = ok ? v.normal.why : issue.why(v); n.querySelector('small').textContent = ok ? v.normal.status : say(issue.status, v);
 }
 let blood; // what the issues are called when there are none
@@ -176,7 +176,7 @@ function controls() {
     b.onclick = () => { goal.k = k; state.lent = null; follow(); }; $('ticks').append(b);
   }
   $('cycle').onclick = () => {
-    if (bike.pedalling) bike.stop(); else { state.lent = null; if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : 0); state.look = [0, 0]; goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; if (state.k * light.c > 60) goal.k = Slow.TICKS[0][1]; }
+    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride ?? 0); else { state.lent = null; if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : 0); state.look = [0, 0]; goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; if (state.k * light.c > 60) goal.k = Slow.TICKS[0][1]; }
     label();
   };
   $('off').onclick = () => { follow(true); label(); };

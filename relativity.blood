@@ -5,15 +5,16 @@
 /// the same spot; they only disagree about its direction, its colour and how much there is.
 namespace light
 
-/// Below this the air is soup, batteries reach kilovolts and larger atoms come apart. We checked.
+/// Below this the air is soup, and we'd be stretching other people's chemistry past anything they worked out.
 const MOCKED_BELOW: f64 = 0.4
+const TWENTY_FIVE: f64 = 25.0
 
 /// The `c` that air, atoms and the Sun are given. Down to 0.4× it is the real one. Below that it
 /// eases back to upstream, and is all the way there by 0.016×. Travel time and relativity are never mocked.
 pub fn mocked(c: f64) -> f64 {
     let k = c / SHIPPED
     if k >= MOCKED_BELOW { return c }
-    let t = ((MOCKED_BELOW / k).ln() / 3.2189).min(1.0) // ln 25
+    let t = ((MOCKED_BELOW / k).ln() / TWENTY_FIVE.ln()).min(1.0)
     let eased = t * t * (3.0 - 2.0 * t)
     SHIPPED * (MOCKED_BELOW.ln() * (1.0 - eased)).exp()
 }
