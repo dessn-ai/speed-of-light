@@ -61,19 +61,21 @@ export function heading(s) { const a = where(clamp(s - 5, 0, LENGTH())), b = whe
 
 // Grass either side of it, in the same form as land.js grows it, and which way the ground slopes. In order of appearance, so only the part near you is ever drawn.
 export function verges(count) {
-  const r = random(8), p = path(), size = 10, out = new Float32Array(count * size), metres = []; let n = 0, i = 1;
+  const p = [...path()], end = p.at(-1), left = Math.hypot(LAMP[0] - end.x, LAMP[2] - end.z), LONG = end.along + left + 14; // the road stops, the grass doesn't
+  for (let d = 2; d <= left + 16; d += 2) p.push({ along: end.along + d, x: end.x + (LAMP[0] - end.x) * d / left, z: end.z + (LAMP[2] - end.z) * d / left });
+  const r = random(8), size = 10, out = new Float32Array(count * size), metres = []; let n = 0, i = 1;
   for (let tries = 0; n < count && tries < count * 1.6; tries++) {
-    const along = tries / (count * 1.6) * LENGTH(); while (i < p.length - 1 && p[i].along < along) i++; while (metres.length <= along) metres.push(n);
+    const along = tries / (count * 1.6) * LONG; while (i < p.length - 1 && p[i].along < along) i++; while (metres.length <= along) metres.push(n);
     const a = p[i], b = p[i - 1], l = Math.hypot(a.x - b.x, a.z - b.z) || 1, near = r() < 0.8;
     const off = (r() < 0.5 ? -1 : 1) * (near ? 5.5 * r() ** 1.15 : 5 + 13 * r()), x = a.x - (a.z - b.z) / l * off + (r() - 0.5) * 1.6, z = a.z + (a.x - b.x) / l * off + (r() - 0.5) * 1.6;
     const tuft = fbm(x / 1.7 + 40, z / 1.7, 3); if (r() > 0.75 + tuft * 1.4) continue;
-    const y = turf(x, z), e = (turf(x + 0.6, z) - y) / 0.6, s = (turf(x, z + 0.6) - y) / 0.6; if (y < 24 || Math.hypot(e, s) > 1.1) continue;
+    if (Math.hypot(x - LAMP[0], z - LAMP[2]) < 5.6) continue; const y = turf(x, z), e = (turf(x + 0.6, z) - y) / 0.6, s = (turf(x, z + 0.6) - y) / 0.6; if (y < 24 || Math.hypot(e, s) > 1.1) continue;
     out.set([x, y - 0.03, z, r() * 6.283, (0.08 + 0.17 * r() ** 1.8) * (1 + tuft * 1.3) * (near ? 1 : 1.3), clamp(0.42 + fbm(x / 60, z / 60, 3) * 0.9 + fbm(x / 9, z / 9, 4) * 0.7 + (r() - 0.5) * 0.5), r(), near ? 1.5 : 2.6, e, s], n++ * size);
   }
   return { blades: out.slice(0, n * size), size, metres: [...metres, n] };
 }
 export const stretch = (metres) => (from, to) => { const at = (s) => s < 0 ? 0 : metres[Math.floor(s)] ?? metres.at(-1); return [at(from), at(to) - at(from)]; };
-export const roadside = () => ({ mesh: farLand(1.12, 3.0, 170), ...verges(36000) });
+export const roadside = () => ({ mesh: farLand(1.12, 3.0, 170), ...verges(41000) });
 
 // You pedal the way you always do, and it always feels like eight metres a second: by your own watch, that is the
 // road you cover, in either universe. By anyone else's you are only ever approaching c, and your watch is slow.
