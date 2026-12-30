@@ -19,7 +19,7 @@ const M = {
   wall: place(WALL),
   car: turned(CAR.at, CAR.turn),
   rock: turned([LX, ROCK, LZ], 0.4),
-  cottage: turned([LX + 16, height(LX + 16, LZ + 13) - 0.4, LZ + 13], 0.9),
+  cottage: turned([LX - 4, height(LX - 4, LZ + 37) - 0.25, LZ + 37], 0.5),
   ring: turned(SPOTS.ring, 0.45),
   glass: turned(SPOTS.thermometer, 0.22),
   fly: turned(SPOTS.butterfly, 0.55),

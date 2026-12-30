@@ -163,7 +163,7 @@ void main() {
       grass *= 1.0 + ((fbm(vPos.xz * 2.3, 3) - 0.45) * 0.8 + (fbm(vPos.xz * 21.0, 2) - 0.4) * 0.7) * ramp(400.0, 30.0, dist);
       if (dist < 40.0) grassN = vec3(value(vPos.xz * 23.0) - 0.5, 0, value(vPos.zx * 23.0 + 3.0) - 0.5) * 0.3 * ramp(40.0, 5.0, dist);
     }
-    if (cliff > 0.0) { float b = fbm(vec2(q.x + q.z, q.y * 3.1), 4); rock *= 0.55 + a * 0.6 + b * 0.35; rockN = (vec3(a, b, fbm(q.zy * 1.9 + 4.0, 4)) - 0.48) * 0.95; }
+    if (cliff > 0.0) { float b = fbm(vec2(q.x + q.z, q.y * 3.1), 4); rock *= 0.55 + a * 0.6 + b * 0.35; rockN = (vec3(a, b, fbm(q.zy * 1.9 + 4.0, 4)) - 0.48) * 0.95 * ramp(700.0, 80.0, dist); }
     if (stones > 0.0) {
       gravel *= 0.86 + ((p1 - 0.5) * 0.5 + (value(s * 2.3 + 5.0) - 0.5) * 0.5) * close + broad * 0.5;
       if (close > 0.0) gravelN = vec3(value(s + 0.4) - value(s - 0.4), 0, value(s.yx + 9.4) - value(s.yx + 8.6)) * 0.12 * close;
@@ -386,7 +386,7 @@ void main() {
   vec3 L = skyAt(d, u);
   // Clouds are made of droplets far bigger than a wavelength. They did not notice the upgrade.
   if (d.y > 0.004 && uCloud > 0.0) {
-    float h = 7.5, r = GROUND, b = r * d.y, s = -b + sqrt(b * b + 2.0 * r * h + h * h); vec2 p = d.xz * s + vec2(uClock[u] * 0.012, 0);
+    float h = 7.5, r = GROUND, b = r * d.y, s = -b + sqrt(b * b + 2.0 * r * h + h * h); vec2 p = d.xz * s + vec2((uClock[u] - s * 1000.0 / uC[u]) * 0.012, 0);
     float big = fbm(p * 0.045 + 3.1, 4), streak = fbm(vec2(p.x * 0.10 + p.y * 0.055, p.y * 0.42 - p.x * 0.16) + big * 2.4, 6);
     float c = ramp(0.70, 1.10, streak * 0.70 + big * 0.62) * uCloud * ramp(0.01, 0.12, d.y);
     if (c > 0.0) {

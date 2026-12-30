@@ -29,7 +29,8 @@ export function height(x, z) {
   h += (ridges(x / 24, z / 24, 4) - 0.5) * 7 * (1 - Math.abs(2 * clamp(h / Math.max(top, 1)) - 1)); // crags on the way down
   // The lay-by, which the council levelled.
   const flat = smooth(15, 7, Math.hypot((x - 2) * 0.62, z + 3.6));
-  return mix(h - 5 * smooth(6, -4, h), 60, flat);
+  h -= 5 * smooth(6, -4, h);
+  return mix(h < 3 ? h * 2.2 - 3.6 : h, 60, flat); // it doesn't do beaches
 }
 
 // Across the bay, in metres. Hills, then mountains.

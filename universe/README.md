@@ -45,7 +45,7 @@ The sky is [Hillaire's](https://sebh.github.io/publications/egsr2020.pdf), with 
 
 ## Known limitations
 
-- Clouds, bubbles and the butterfly are not delayed. They should be.
+- Bubbles and the butterfly are not delayed. They should be.
 - The lighthouse shines through its own headland.
 - Infrared is one extra colour, at 1.4 eV, and a guess. Past that we extend the line and hope.
 - The radio's ferrite rod is assumed not to have noticed.

@@ -125,7 +125,7 @@ void main() {
     float blur = uPixelAngle * sm * (1.0 / flat_ + uLampTurn / C * D / rm), wide = sqrt(WIDE * WIDE + blur * blur), dx = x1 - x0;
     float hits = abs(dx) < 1e-4 ? sweep(x0, wide) * WIDE / wide : (tally(x1, wide) - tally(x0, wide)) / dx * (2.50663 * WIDE / PI);
     float y = uCam.y + d.y * sm, up = slab(pm.y / rm);
-    vec2 drift = (pm.xz + uClock[u] * vec2(2.1, 1.3)) / 170.0;
+    vec2 drift = (pm.xz + (uClock[u] - sm / C) * vec2(2.1, 1.3)) / 170.0;
     float mist = uHaze[u] * 0.001 + 0.00060 * exp(-max(y, 0.0) / 90.0) * (0.45 + 1.1 * fbm(drift, 3));
     sum += hits * up * mist * phase(-dot(pm / rm, d)) * exp(-(rm + sm) * dim) * (atan((s1 + along) / D) - atan((s0 + along) / D)) / D;
     s0 = s1; r0 = r1; az0 = az1; x0 = x1;
