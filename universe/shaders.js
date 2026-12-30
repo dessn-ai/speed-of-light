@@ -170,8 +170,9 @@ void main() {
     if (vUV.x > 0.001) { a = fbm(q.xz + q.y * 1.7, 5); cliff = ramp(0.3, 0.7, vUV.x + (a - 0.47) * 0.6); }
     vec3 grass = albedo, grassN = vec3(0), rock = albedo, rockN = vec3(0), gravel = albedo, gravelN = vec3(0);
     if (stones < 1.0 && cliff < 1.0) {
-      grass *= 1.0 + ((fbm(vPos.xz * 2.3, 3) - 0.45) * 0.8 + (fbm(vPos.xz * 21.0, 2) - 0.4) * 0.7) * ramp(400.0, 30.0, dist);
-      if (dist < 40.0) grassN = vec3(value(vPos.xz * 23.0) - 0.5, 0, value(vPos.zx * 23.0 + 3.0) - 0.5) * 0.3 * ramp(40.0, 5.0, dist);
+      float under = ramp(15.0, 4.0, dist), fine = fbm(vPos.xz * 21.0, 2); if (under > 0.0) fine = mix(fine, fbm(TURN * vPos.xz * 67.0, 2), under); // close enough to see between the blades
+      grass *= (1.0 + ((fbm(vPos.xz * 2.3, 3) - 0.45) * 0.8 + (fine - 0.4) * 0.7) * ramp(400.0, 30.0, dist)) * (1.0 - 0.28 * under);
+      if (dist < 40.0) grassN = vec3(value(vPos.xz * 23.0) - 0.5, 0, value(vPos.zx * 23.0 + 3.0) - 0.5) * 0.3 * ramp(40.0, 12.0, dist) * (1.0 - 0.7 * under);
     }
     if (cliff > 0.0) { float b = fbm(vec2(q.x + q.z, q.y * 3.1), 4); rock *= 0.55 + a * 0.6 + b * 0.35; rockN = (vec3(a, b, fbm(q.zy * 1.9 + 4.0, 4)) - 0.48) * 0.95 * ramp(700.0, 80.0, dist); }
     if (stones > 0.0) {
