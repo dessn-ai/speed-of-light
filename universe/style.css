@@ -75,10 +75,10 @@ footer { z-index: 2; position: fixed; left: 0; right: 0; bottom: 0; padding: 72p
 #caption { text-align: center; margin-bottom: 14px; text-shadow: 0 1px 10px rgb(0 0 0 / .4); text-wrap: balance; }
 .slow:not(.riding) .grip { top: 36%; } body:has(#note:not([hidden])) .grip { top: min(73%, calc(100% - 218px)); } .grip { transition: transform .18s ease, top .7s ease; } /* out of the lighthouse's way, and then the ring's */ .riding .grip { top: min(60%, calc(100% - var(--copy, 175px) - 34px)); }
 .hands { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
-.slow #slower, body:not(.slow) #faster, .hands:has(#off:not([hidden])) #faster, body:not(.slow) .hands button:not(#slower, #deploy), .hands:has(#off:not([hidden])) #deploy { display: none; }
+.slow #slower, body:not(.slow) #faster, .hands:has(#off:not([hidden])) #faster, body:not(.slow) .hands button:not(#slower, #cycle, #deploy, #off), body:not(.slow):has(#note:not([hidden])) #cycle, .hands:has(#off:not([hidden])) :is(#slower, #deploy) { display: none; } body:not(.slow) #deploy { order: 1; }
 .hands button { pointer-events: auto; padding: 7px 15px 8px; border-radius: 999px; font-size: 14px; font-weight: 600; line-height: 1.3; background: rgb(255 255 255 / .14); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .hands [hidden], .riding :is(#headlights, #firework) { display: none; } /* one thing at a time */ .hands i { font-style: normal; } .hands button { white-space: nowrap; }
-:is(#slower, body:not(.slow) #deploy) { background: rgb(255 255 255 / .24); } .hands button:hover { background: rgb(255 255 255 / .32); }
+:is(#slower, body:not(.slow) :is(#cycle, #deploy)) { background: rgb(255 255 255 / .24); } .hands button:hover { background: rgb(255 255 255 / .32); }
 #headlights::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: rgb(255 255 255 / .28); vertical-align: 1px; } #headlights[aria-pressed=true]::before { background: #ffb454; }
 .dials { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 36px; max-width: 980px; margin: 0 auto; pointer-events: auto; align-items: start; }
 .dial { display: grid; grid-template-columns: 1fr auto; font-size: 14px; }

@@ -311,7 +311,7 @@ vec3 seen(vec3 p, vec3 eye) { if (uGo == vec3(0)) return p; vec3 q = p - eye; fl
 void main() {
   vec2 over = uShift.x * vec2(cos(iB.z * 6.283 + uShift.y), sin(iB.z * 6.283 + uShift.y)); vec4 iA = iAt + vec4(over.x, dot(iSlope, over), over.y, uShift.y);
   vec4 at = uView * vec4(seen(iA.xyz, uCam), 1.0);
-  if (at.w < -0.5 || abs(at.x) > at.w * 1.12 + 0.8 || abs(at.y) > at.w * 1.15 + 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vColor = vec3(0); return; }
+  if (distance(iA.xyz, uCam) < 0.8 || at.w < -0.5 || abs(at.x) > at.w * 1.12 + 0.8 || abs(at.y) > at.w * 1.15 + 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vColor = vec3(0); return; }
   int k = gl_VertexID; float t = float(k / 2) / 3.0, side = (k & 1) == 0 ? -1.0 : 1.0;
   if (k == 6) { t = 1.0; side = 0.0; }
   float s = sin(iA.w), c = cos(iA.w), h = iB.x, w = 0.0042 * iB.w * (1.0 - t * 0.75) * (0.7 + 0.6 * iB.z) * max(1.0, distance(iA.xyz, uCam) / 9.0);

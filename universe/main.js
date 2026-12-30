@@ -12,7 +12,7 @@ import * as Radio from './radio.js';
 import * as Clock from './clock.js';
 
 const ASSIGN = 'Assign to a friend', $ = (id) => document.getElementById(id), DEG = Math.PI / 180;
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches, query = new URLSearchParams(location.hash.slice(1)), BASE = new URL('.', document.baseURI);
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches, query = new URLSearchParams(location.hash.slice(1)), BASE = new URL('.', document.baseURI), atOnce = still || query.has('still');
 if (document.documentElement.dataset.issue && !query.has('issue')) query.set('issue', document.documentElement.dataset.issue); // someone was sent here
 
 const { toSlider, fromSlider } = Slow;
@@ -60,7 +60,7 @@ function label() {
   $('nameA').textContent = `c${plus ? '++' : ''}`; $('speedA').textContent = `${grouped(light.c + plus)} m/s`;
   $('nameB').textContent = name; $('speedB').textContent = state.issue?.official ? `${grouped(c / light.metre(c))} m/s` : c < 1e6 ? Slow.speed(state.k) : `${grouped(c)} m/s`;
   $('speedOut').textContent = state.issue?.official ? times(c / light.metre(c) / light.c) : state.k < 0.01 ? Slow.speed(state.k) : times(state.k); document.body.classList.toggle('slow', state.k < Slow.MOCKED); document.body.classList.toggle('riding', bike.on);
-  $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? 'Go again' : 'Keep going' : innerWidth > 720 ? 'Cycle' : 'Bicycle'; $('cycle').lastChild.hidden = bike.on; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
+  $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? 'Go again' : 'Keep going' : state.k >= Slow.MOCKED ? 'Go cycling' : innerWidth > 720 ? 'Cycle' : 'Bicycle'; $('cycle').lastChild.hidden = bike.on || state.k >= Slow.MOCKED; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
   const same = name === 'c'; $('nameB').classList.toggle('source', name === 'Blood'); $('nameB').title = name === 'Blood' ? 'See what we changed' : '';
   const news = state.k < Slow.MOCKED && !bike.on && Firework.news(state.bangs, state.clocks[1], eye(), c).now;
   $('caption').textContent = scene && !scene.parts.car_body ? 'The car hasn’t arrived yet.' : news ? Firework.caption(news) : bike.on ? Slow.rideCaption(bike, light, state.k, goal.k ?? state.k) : same ? 'Same place, same weather, same time, same light.' : named(state.k) === 'Blood' ? `On the right, light is ${times(state.k)} faster. The car won’t start.` : `Same place, same weather, same time. The light on the right is ${times(Math.max(state.k, 1 / state.k))} ${state.k > 1 ? 'faster' : 'slower'}.${state.k < Slow.MOCKED ? ` Air and atoms are ${state.k < 0.02 ? '' : 'mostly '}the old ones.` : ''}`;
@@ -114,7 +114,7 @@ function open(issue) {
   ceiling = sharpest(); goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.64 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
   hush(); if (issue.fire) { state.fired = 0; setTimeout(() => { if (state.issue === issue) celebrate(); }, still ? 0 : 900); }
-  if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.between = goal.split; state.look = ahead(); goal.camera = riding(); }
+  if (issue.ride) { scene.furnish(atOnce); bike.start(issue.ride); state.between = goal.split; state.look = ahead(); goal.camera = riding(); }
   for (const b of $('list').querySelectorAll('[data-id]')) b.setAttribute('aria-current', b.dataset.id === issue.id);
   toggle(false); touring = null; // they've got the idea
 }
@@ -256,7 +256,7 @@ function controls() {
     b.onclick = () => { goal.k = k; state.lent = null; follow(); }; $('ticks').append(b);
   }
   $('cycle').onclick = () => {
-    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride); else { state.lent = null; if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : undefined); hush(); if (state.timeless) { state.day ??= goal.hour ?? state.hour; goal.hour = Slow.OUTING; } else if (sunAt(goal.hour ?? state.hour)[1] < -0.1) goal.hour = Slow.OUTING; // it's no fun if you can't see where you're going
+    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride); else { state.lent = null; if (state.issue) close(); scene.furnish(atOnce); bike.start(still ? 120 : undefined); hush(); if (state.timeless) { state.day ??= goal.hour ?? state.hour; goal.hour = Slow.OUTING; } else if (sunAt(goal.hour ?? state.hour)[1] < -0.1) goal.hour = Slow.OUTING; // it's no fun if you can't see where you're going
       goal.split = state.between = upright() ? 0.5 : 0.44; state.look = ahead(); goal.camera = riding(); const k = goal.k ?? state.k; if (k * light.c > 12) { state.walking = k; goal.k = Slow.TICKS[0][1]; } }
     label();
   };
@@ -375,7 +375,7 @@ async function start() {
   deploy = makeDeploy(light, $); blood = { after: light.at(light.blood), name: 'Blood', fast: true, up: 0.02 }; state.camera = home(); controls(); label();
   scene = await sceneReq; $('view').dataset.shadows = scene.shadows; label();
   if (query.has('issue')) { const i = issues.find((x) => x.id === query.get('issue')); if (i) { open(i); state.camera = { ...goal.camera }; goal.camera = null; for (const key of ['k', 'hour', 'split']) if (goal[key] !== null) { state[key] = goal[key]; goal[key] = null; } label(); } }
-  else if (state.k < Slow.MOCKED) { scene.furnish(); follow(true); state.camera = goal.camera; goal.camera = null; if (query.has('t')) goal.hour = null; else { state.hour = goal.hour ?? state.hour; goal.hour = null; } label(); }
+  else if (state.k < Slow.MOCKED) { scene.furnish(atOnce); follow(true); state.camera = goal.camera; goal.camera = null; if (query.has('t')) goal.hour = null; else { state.hour = goal.hour ?? state.hour; goal.hour = null; } label(); }
   if (query.has('test')) window.universe = { state, goal, bike, light, scene, render };
   if (query.has('list')) toggle(true);
   if (query.has('deploy')) { ship(); state.camera = goal.camera; state.hour = goal.hour; goal.camera = goal.hour = null; if (query.has('rollback')) { deploy.t = +query.get('rollback'); deploy.undo(); } deploy.t = +query.get('deploy'); deploy.tick(0); }
@@ -388,7 +388,7 @@ async function start() {
   if (plain) state.split = 0.97; // starts out as the world you know
   const shown = performance.now(); render(); document.body.classList.add('ready'); window.done = 1; label(); if (!document.body.classList.contains('photo')) done();
   if (plain) setTimeout(() => { if (state.split === 0.97) goal.split = 0.5; }, 900);
-  scene.rest.then(() => { label(); if (plain) setTimeout(() => { if (!state.issue) touring = { since: state.t, at: null }; }, Math.max(700, 3400 - performance.now() + shown)); });
+  scene.rest.then(() => { label(); setTimeout(scene.furnish, 2500); if (plain) setTimeout(() => { if (!state.issue) touring = { since: state.t, at: null }; }, Math.max(700, 3400 - performance.now() + shown)); });
   if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }
 }
 start().catch((e) => { // if we can't draw a universe, we have a photo of one

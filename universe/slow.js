@@ -1,6 +1,6 @@
 // Below 0.4×, where light is something you wait for. The slider, a crane, a bicycle and a light switch.
 import { clamp, mix, smooth } from './gl.js';
-import { ground as turf, height } from './land.js';
+import { farLand, ground as turf, height } from './land.js';
 import { fbm, random } from './noise.js';
 import { LAMP } from './beam.js';
 import { aberrate, boost } from './relativity.js';
@@ -70,9 +70,10 @@ export function verges(count) {
     const y = turf(x, z), e = (turf(x + 0.6, z) - y) / 0.6, s = (turf(x, z + 0.6) - y) / 0.6; if (y < 24 || Math.hypot(e, s) > 1.1) continue;
     out.set([x, y - 0.03, z, r() * 6.283, (0.08 + 0.17 * r() ** 1.8) * (1 + tuft * 1.3) * (near ? 1 : 1.3), clamp(0.42 + fbm(x / 60, z / 60, 3) * 0.9 + fbm(x / 9, z / 9, 4) * 0.7 + (r() - 0.5) * 0.5), r(), near ? 1.5 : 2.6, e, s], n++ * size);
   }
-  const at = (s) => s < 0 ? 0 : metres[Math.floor(s)] ?? n;
-  return { blades: out.subarray(0, n * size), size, between: (from, to) => [at(from), at(to) - at(from)] };
+  return { blades: out.slice(0, n * size), size, metres: [...metres, n] };
 }
+export const stretch = (metres) => (from, to) => { const at = (s) => s < 0 ? 0 : metres[Math.floor(s)] ?? metres.at(-1); return [at(from), at(to) - at(from)]; };
+export const roadside = () => ({ mesh: farLand(1.12, 3.0, 170), ...verges(36000) });
 
 // You pedal the way you always do, and it always feels like eight metres a second: by your own watch, that is the
 // road you cover, in either universe. By anyone else's you are only ever approaching c, and your watch is slow.

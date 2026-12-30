@@ -8,7 +8,7 @@ import { smooth, mix, clamp } from './gl.js';
 import { BEAM_FRAG, BEAM_OVER, lamps, onDuty, glowing } from './beam.js';
 import { SEEN, aberrate } from './relativity.js';
 import { unfold } from './parcel.js';
-import { verges } from './slow.js';
+import { stretch, roadside } from './slow.js';
 import * as F from './firework.js';
 import { makePhone } from './phone.js';
 import { makeDial } from './clock.js';
@@ -42,6 +42,18 @@ function trust(gl) {
   return 0;
 }
 
+const runWorker = (msg, fallback) => {
+  if (typeof Worker === 'undefined') return Promise.resolve(fallback());
+  return new Promise((resolve) => {
+    try {
+      const w = new Worker(new URL('./land-worker.js', import.meta.url), { type: 'module' });
+      w.onmessage = (e) => { w.terminate(); resolve(e.data); };
+      w.onerror = () => { w.terminate(); resolve(fallback()); };
+      w.postMessage(msg);
+    } catch { resolve(fallback()); }
+  });
+};
+
 // Start fetches and terrain workers before WebGL2 context creation so startup work overlaps.
 export function preload(base = '') {
   const parcel = (how) => Promise.all([
@@ -52,17 +64,6 @@ export function preload(base = '') {
   const worldReq = parcel().then((got) => got[0] && got[1] && got[0].sent !== got[1].byteLength ? parcel({ cache: 'reload' }) : got).then(async ([json, bin]) => json && bin && [json, await runWorker({ task: 'parcel', json, bin }, () => unfold(json, bin))]).catch(() => null);
   const starsReq = fetch(`${base}stars.bin`, { priority: 'low' }).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null);
   const grassCount = matchMedia('(pointer: coarse)').matches ? 26000 : 70000;
-  const runWorker = (msg, fallback) => {
-    if (typeof Worker === 'undefined') return Promise.resolve(fallback());
-    return new Promise((resolve) => {
-      try {
-        const w = new Worker(new URL('./land-worker.js', import.meta.url), { type: 'module' });
-        w.onmessage = (e) => { w.terminate(); resolve(e.data); };
-        w.onerror = () => { w.terminate(); resolve(fallback()); };
-        w.postMessage(msg);
-      } catch { resolve(fallback()); }
-    });
-  };
   return {
     worldReq, starsReq,
     nearReq: runWorker({ task: 'near' }, () => Land.nearLand()),
@@ -128,11 +129,12 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
   const seaMesh = misc.sea, sea = { count: seaMesh.index.length, vao: vao(() => { buffer(seaMesh.position); attribute(0, 3, gl.FLOAT, false); buffer(seaMesh.index, gl.ELEMENT_ARRAY_BUFFER); }) };
   const blades = misc.blades, grass = { count: blades.length / 8, vao: vao(() => { buffer(blades); attribute(0, 4, gl.FLOAT, false, 32, 0, 1); attribute(1, 4, gl.FLOAT, false, 32, 16, 1); }) };
   const waves = G.texture(gl, 256, 256, { wrap: gl.REPEAT, levels: 9, data: { format: gl.RGBA, type: gl.FLOAT, pixels: misc.waves } });
-  // The parts of the world you only see from a moving bicycle. Built the first time anybody might get on one.
-  let behind = null, verge = null;
-  function furnish() {
-    if (behind) return; behind = landVao(Land.farLand(1.12, 3.0, 170));
-    const { blades, size, between } = verges(36000); verge = { between, stride: size * 4, thick: matchMedia('(pointer: coarse)').matches ? 0.4 : 1, vao: gl.createVertexArray(), buffer: buffer(blades) };
+  // The parts of the world you only see from a moving bicycle. Fetched the first time anybody might get on one.
+  let behind = null, verge = null, sent = false;
+  function furnish(now) {
+    if (behind || (sent && !now)) return; sent = true;
+    const lay = ({ mesh, blades, size, metres }) => { if (behind) return; behind = landVao(mesh); verge = { between: stretch(metres), stride: size * 4, thick: matchMedia('(pointer: coarse)').matches ? 0.4 : 1, vao: gl.createVertexArray(), buffer: buffer(blades) }; };
+    now ? lay(roadside()) : runWorker({ task: 'roadside' }, roadside).then(lay);
   }
 
   // Things people made. Absent until the file arrives, which on a train can be a while after the sea does.
