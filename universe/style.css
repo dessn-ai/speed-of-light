@@ -141,7 +141,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   body:has(#note:not([hidden])) .time { display: grid; }
   .hands { margin-bottom: 8px; } .slow #caption, #aside { display: none; }
   #note, .slow #note { left: 12px; right: auto; width: min(310px, 44vw); top: 52px; bottom: auto; padding: 12px 14px; max-height: calc(100dvh - 140px); overflow: auto; } #note h2 { font-size: 17px; } #note dl { margin: 6px 0; } #note dd { font-size: 18px; } #note p { font-size: 13px; line-height: 1.4; } #note footer { margin-top: 8px; }
-  #rollout { bottom: 8px; padding: 10px 14px; } #event { min-height: 0; margin: 2px 0 6px; } .act { margin-top: 6px; } .act button { padding: 6px 12px; }
+  #rollout { left: 12px; transform: none; width: min(400px, 48vw); bottom: 8px; padding: 10px 14px; } #event { min-height: 4.2em !important; } #event { min-height: 0; margin: 2px 0 6px; } .act { margin-top: 6px; } .act button { padding: 6px 12px; }
 }
 @media (max-width: 720px) and (max-height: 620px) { /* a small phone */
   .side { top: 52px; } header { padding-top: max(12px, env(safe-area-inset-top)); } footer { padding-bottom: max(8px, env(safe-area-inset-bottom)); } body:has(#note:not([hidden])) .side span { display: none; }

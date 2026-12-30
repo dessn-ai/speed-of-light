@@ -162,9 +162,10 @@ function ship() {
   if (state.issue || bike.on || state.aside) close(); toggle(false); document.body.classList.add('deploying'); $('rollout').hidden = false;
   state.before = { hour: state.hour };
   const k = goal.k ?? state.k; deploy.start(Math.abs(k - 1) < 0.004 ? light.blood / light.c : k); $('rollback').focus({ preventScroll: true });
-  if (!upright()) { goal.hour = 15.7; goal.camera = { ...overlook(), yaw: -13, pitch: -2.5, fov: 62 }; return; }
+  if (!upright() && innerHeight > 480) { goal.hour = 15.7; goal.camera = { ...overlook(), yaw: -5.5, pitch: -3.5, fov: 62 }; return; }
   // On a phone, from across the road: the Sun, the lighthouse and the car, standing on top of the panel.
-  goal.hour = 16.2; const floor = 2 * ($('rollout').getBoundingClientRect().top - 12) / innerHeight - 1, t = Math.tan(HOME.fov * wide() * DEG / 2);
+  goal.hour = 16.2; if (!upright()) { goal.camera = { ...HOME, x: 7.2, y: 61.9, z: 5, yaw: -41, pitch: -4.5 }; return; } // or beside it, if it's on its side
+  const floor = 2 * ($('rollout').getBoundingClientRect().top - 12) / innerHeight - 1, t = Math.tan(HOME.fov * wide() * DEG / 2);
   goal.camera = { ...HOME, x: 7.2, y: 61.9, z: 5, yaw: -18.5, pitch: clamp(Math.atan(floor * t) / DEG - 8.9, -11, -1) };
 }
 function land() {
