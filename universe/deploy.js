@@ -23,7 +23,7 @@ export function makeDeploy(light, $) {
     const faster = d.k > 1, out = Math.min(d.rollback, Math.abs(old() - wait())); // how long there was no Sun at all
     if (d.live()) {
       if (a && !b) return `Deployed. ${light.at(c()).carStarts ? 'No complaints so far.' : 'The car won’t start.'} The sunlight hasn’t changed, because it left before you did this.`;
-      if (a && b) return 'The new sunlight has overtaken the old sunlight. You have both.';
+      if (a && b) return `The new sunlight has overtaken the old sunlight. You have both.${light.at(c()).glow < 0.5 ? ' You may not have noticed.' : ''}`;
       if (b) return faster ? `The old sunlight has run out. At this speed the Sun is ${Math.abs(light.at(c()).glow - 1 / 3) < 0.02 ? 'a third' : `${Math.round(light.at(c()).glow * 100)}%`} as bright. If you roll back, watch the sky.` : 'The new sunlight is here. Rollout complete.';
       return `You are out of old sunlight. The new sunlight will be here in ${long(wait() - d.t)}.`;
     }

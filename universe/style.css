@@ -33,7 +33,7 @@ body:not(.ready) :is(#seam, header, footer) { opacity: 0; }
 #seam:hover .grip { transform: scale(1.06); }
 #seam.held .grip { transform: scale(.94); }
 .grip svg { width: 22px; fill: none; stroke: #10182b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.side { position: absolute; top: max(76px, calc(env(safe-area-inset-top) + 64px)); white-space: nowrap; line-height: 1.2; pointer-events: none; text-shadow: 0 1px 2px rgb(20 26 38 / .45), 0 0 14px rgb(20 26 38 / .5); transition: opacity .2s; }
+.side { position: absolute; top: max(76px, calc(env(safe-area-inset-top) + 64px)); white-space: nowrap; line-height: 1.2; pointer-events: none; text-shadow: 0 1px 2px rgb(20 26 38 / .6), 0 0 5px rgb(20 26 38 / .5), 0 0 16px rgb(20 26 38 / .6); transition: opacity .2s; }
 .side b { display: block; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
 .side span { font-size: 15px; color: rgb(255 255 255 / .92); }
 .before { right: 40px; text-align: right; } .before b { pointer-events: auto; cursor: default; }

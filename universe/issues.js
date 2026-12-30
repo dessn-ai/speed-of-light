@@ -69,7 +69,7 @@ export const issues = [
       const v = light.cycling(ride.effort, after.c), D = (1 + v) / Math.sqrt(1 - v * v);
       if (ride.arrived) return 'They timed the same trip. Yours was shorter, because you were on the bicycle.';
       if (stopped(ride)) return 'It only looked smaller because you were cycling towards it.';
-      return `Cycle into rain and it comes at you from in front. So does light, which is why everything ahead looks smaller. Stop, and it’s back. ${D > 1.75 ? 'The light straight ahead of you set out as infrared, and grass reflects a lot of that.' : D > 1.1 ? 'Everything ahead of you is bluer than it should be, too.' : 'At this speed you’d need a better bicycle to notice.'}`;
+      return `Cycle into rain and it comes at you from in front. So does light. The whole view bunches up ahead of you, so it all looks smaller. Stop, and it’s back. ${D > 1.75 ? 'The light straight ahead of you set out as infrared, and grass reflects a lot of that.' : D > 1.1 ? 'Everything ahead of you is bluer than it should be, too.' : 'At this speed you’d need a better bicycle to notice.'}`;
     },
     status: ({ ride }) => ride.arrived ? 'Both correct' : stopped(ride) ? 'Resolved' : 'Slow down',
   },

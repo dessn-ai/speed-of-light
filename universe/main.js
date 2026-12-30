@@ -67,7 +67,7 @@ function label() {
   $('aside').hidden = !!news || bike.on || !!state.issue || name !== 'Blood' || !(scene?.parts.car_body);
   const h = ((state.hour % 24) + 24) % 24, m = Math.floor(h * 60 + 0.5) % 1440;
   $('timeOut').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  $('seam').style.left = `${state.split * 100}%`; for (const [side, room] of [['before', state.split], ['after', 1 - state.split]]) { const e = $('seam').querySelector(`.${side}`); e.classList.toggle('tight', room * innerWidth < 165); e.classList.toggle('gone', room * innerWidth < 74); } $('seam').setAttribute('aria-valuenow', Math.round(state.split * 100));
+  $('seam').style.left = `${state.split * 100}%`; for (const [side, room] of [['before', state.split], ['after', 1 - state.split]]) { const e = $('seam').querySelector(`.${side}`); e.classList.toggle('tight', room * innerWidth < 165); e.classList.toggle('gone', room * innerWidth < 74 || under(e)); } $('seam').setAttribute('aria-valuenow', Math.round(state.split * 100));
   for (const b of $('ticks').children) b.classList.toggle('on', b.dataset.name === name);
   if (document.activeElement !== $('speed') || goal.k !== null) $('speed').value = toSlider(state.k);
   if (document.activeElement !== $('time') || goal.hour !== null) $('time').value = state.hour < 4 ? state.hour + 24 : state.hour;
@@ -133,7 +133,10 @@ function follow(always) {
   if (always || slow || state.camera.y > HOME.y + 0.1) goal.camera = home(k);
   if (state.timeless && (slow || state.day !== null)) { state.day ??= goal.hour ?? state.hour; goal.hour = mix(state.day, Slow.DUSK, Slow.rise(k)); if (!slow) state.day = null; }
 }
-function toggle(show = $('list').hidden) { everything = false; tally(); $('list').hidden = !show; $('issues').setAttribute('aria-expanded', show); }
+function toggle(show = $('list').hidden) { everything = false; tally(); $('list').hidden = !show; $('issues').setAttribute('aria-expanded', show); label(); }
+function under(e) { // whether the list is on top of it
+  if ($('list').hidden) return false; const a = e.getBoundingClientRect(), b = $('list').getBoundingClientRect(); return a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+}
 
 // ---- fireworks ----
 
@@ -281,7 +284,7 @@ function controls() {
     try { if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ title, url }); await navigator.clipboard.writeText(url); $('assign').textContent = 'Link copied'; } catch (e) { if (e.name === 'AbortError') return; $('assign').textContent = 'They declined'; }
     setTimeout(() => { $('assign').textContent = ASSIGN; }, 1800);
   };
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') deploy.on ? land() : state.issue ? close() : bike.on || state.aside ? $('off').click() : toggle(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') !$('list').hidden ? toggle(false) : deploy.on ? land() : state.issue ? close() : (bike.on || state.aside) && $('off').click(); });
   for (const issue of issues) {
     const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('span');
     b.append('', s); b.dataset.id = issue.id; b.onclick = () => open(issue); li.append(b); $('list').lastElementChild.append(li);
