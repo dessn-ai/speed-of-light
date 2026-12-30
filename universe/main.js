@@ -347,9 +347,9 @@ async function start() {
   if (query.has('test')) window.universe = { state, goal, bike, light, scene, render };
   if (query.has('list')) toggle(true);
   if (query.has('deploy')) { ship(); state.camera = goal.camera; state.hour = goal.hour; goal.camera = goal.hour = null; if (query.has('rollback')) { deploy.t = +query.get('rollback'); deploy.undo(); } deploy.t = +query.get('deploy'); deploy.tick(0); }
-  // Sent here to look at something that hasn't arrived? There's a photo of it, and that's quicker.
+  // Sent here to look at something that hasn't arrived? There's a photo of it from the same spot, and that's quicker.
   if (state.issue && !scene.parts.car_body && !query.has('still') && POINTS.some((p) => p.id === state.issue.id && p.size < 2)) {
-    const photo = new Image(); photo.id = 'photo'; photo.alt = ''; photo.src = new URL(`${state.issue.id}/card.jpg`, BASE); photo.onload = () => { if (!scene.parts.car_body) { $('view').after(photo); document.body.classList.add('photo'); } };
+    const photo = new Image(); photo.id = 'photo'; photo.alt = ''; photo.src = new URL(`${state.issue.id}/${upright() ? 'tall' : 'wide'}.jpg`, BASE); photo.onload = () => { if (!scene.parts.car_body) { $('view').after(photo); document.body.classList.add('photo'); } };
     const swap = () => { document.body.classList.remove('photo'); setTimeout(() => photo.remove(), 900); }; scene.rest.then(swap); addEventListener('pointerdown', (e) => { if (e.target.closest('#seam, .back, #speed, #time, #ticks, #list, .hands')) swap(); }, true);
   }
   const plain = !still && !state.issue && !deploy.on && !query.has('still') && !query.has('list');
