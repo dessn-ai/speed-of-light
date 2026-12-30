@@ -87,6 +87,13 @@ export const issues = [
     status: 'Working as intended',
   },
   {
+    id: 'rings', late: true, dusk: true, camera: {}, hour: DUSK, split: 0.34, k: (light) => 3 / light.c, ride: 140,
+    title: ({ after }) => after.c < 12 ? 'The lighthouse has rings' : 'The lighthouse has lost its rings',
+    label: 'Last beam got to', numbers: ({ before, after }) => [before, after].map((u) => km(u.c * 5)),
+    why: ({ after }) => `The lamp sends out a beam every five seconds. ${after.c < 12 ? `At ${speed(after.c / 299792458).replace(' ', '\u00a0')} the last few are still in sight. From above they’re a spiral. From a bicycle they’re rings.` : 'They only look like rings when the last few are still close by.'}`,
+    status: ({ after }) => after.c < 12 ? 'Cosmetic' : 'Needs slower light',
+  },
+  {
     id: 'firework', late: true, fire: true, camera: { ...CRANE, aim: LAMP, wide: 0.86 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
     title: ({ after, seen }) => after.c > 1e6 ? 'The firework is on time' : !seen ? 'The firework is late' : `The ${seen.name} firework is ${after.c > 600 ? `mostly ${seen.name}` : 'every colour'}`,
     label: ({ after, seen }) => seen && after.c < 1e6 ? 'Its stars set off at' : 'Light gets here in', numbers: ({ light, before, after, seen, away = 470 }) => [before, after].map((u) => seen && after.c < 1e6 ? share(light.cycling(150, u.c)) : `${brief(light.latency(away, u.c))}\u00a0s`),
@@ -136,7 +143,7 @@ export const issues = [
     status: ({ after }) => after.wavelength > 1.7 || after.wavelength < 0.53 ? 'Needs a longer dial' : 'Reception varies',
   },
   {
-    id: 'lighthouse', late: true, camera: { ...CRANE, aim: LAMP, wide: 0.86 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
+    id: 'lighthouse', quiet: true, late: true, camera: { ...CRANE, aim: LAMP, wide: 0.86 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
     title: 'The lighthouse beam is bent',
     label: 'Beam turns by', numbers: ({ light, before, after }) => [bend(light, before.c), bend(light, after.c)],
     why: ({ k, after }) => after.c > 1e6 ? 'The lamp has turned a little by the time its light gets anywhere. It always has. You’d need slower light to notice.' : `The lamp turns like it always did. At ${speed(k)} its light is still on the way out, so you’re looking at where it was pointing when it left.`,

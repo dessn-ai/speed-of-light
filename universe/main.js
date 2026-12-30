@@ -28,8 +28,8 @@ const upright = () => innerWidth < innerHeight * 0.95, sideways = () => !upright
 const overlook = () => ({ ...HOME, ...(upright() ? { yaw: 13.5, z: 1.3, y: 61.7 } : {}) });
 const home = (k = goal.k ?? state.k) => Slow.between(overlook(), k, upright());
 // Where to stand and look for an issue, so that the thing itself is not behind the note about it.
-const ahead = () => [0, upright() ? state.issue ? -11 : -5 : 0]; // where to look from a bicycle
-const riding = () => bike.camera(state.look, light, state.k, Math.atan((bike.dusk ? state.between : state.between * 2 - 1) * Math.tan(Slow.RIDE * wide() * DEG / 2) * innerWidth / innerHeight) / DEG);
+const ahead = () => [0, bike.dusk ? upright() ? state.issue ? -6 : 1 : 6 : upright() ? state.issue ? -11 : -5 : 0]; // where to look from a bicycle
+const riding = () => bike.camera(state.look, light, goal.k ?? state.k, Math.atan((bike.dusk ? state.between : state.between * 2 - 1) * Math.tan(Slow.RIDE * wide() * DEG / 2) * innerWidth / innerHeight) / DEG);
 function framing(issue) {
   const { target: fixed, aim, wide: wider = 1, limit, ...rest } = issue.camera, cam = { ...HOME, ...rest }, tall = upright(), target = fixed ?? (tall || sideways() ? aim : null);
   if (tall) cam.fov *= wider;
@@ -111,10 +111,10 @@ function lend(k) {
 function open(issue) {
   if (!state.issue) { state.was = goal.hour ?? state.hour; state.seam = goal.split ?? (state.split === 0.97 ? 0.5 : state.split); } // it will be this time again
   bike.off(); state.aside = false; state.issue = issue; $('tip').hidden = true; $('note').hidden = false; $('caption').hidden = true; tell(issue); for (const e of $('note').querySelectorAll('dl, small')) e.ariaLive = issue.ticks ? 'off' : null; // nobody wants a clock read out to them every second
-  ceiling = sharpest(); goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.64 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
+  ceiling = sharpest(); goal.camera = framing(issue); goal.hour = issue.hour; goal.split = issue.dusk ? upright() ? 0.2 : sideways() ? 0.5 : issue.split : upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.64 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
   hush(); if (issue.fire) { state.fired = 0; setTimeout(() => { if (state.issue === issue) celebrate(); }, still ? 0 : 900); }
-  if (issue.ride) { scene.furnish(atOnce); bike.start(issue.ride); state.between = goal.split; state.look = ahead(); goal.camera = riding(); }
+  if (issue.ride) { scene.furnish(atOnce); bike.start(issue.ride, issue.dusk); state.between = goal.split; state.look = ahead(); goal.camera = riding(); }
   for (const b of $('list').querySelectorAll('[data-id]')) b.setAttribute('aria-current', b.dataset.id === issue.id);
   toggle(false); touring = null; // they've got the idea
 }
@@ -256,8 +256,8 @@ function controls() {
     b.onclick = () => { goal.k = k; state.lent = null; follow(); }; $('ticks').append(b);
   }
   $('cycle').onclick = () => {
-    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride); else { const dusk = bike.arrived; /* you've seen it in daylight */ state.lent = null; if (state.issue) close(); scene.furnish(atOnce); bike.start(still ? 120 : dusk ? 118 : undefined, dusk); hush(); if (dusk) { if (state.timeless) state.day ??= goal.hour ?? state.hour; goal.hour = Slow.DUSK; } else if (state.timeless) { state.day ??= goal.hour ?? state.hour; goal.hour = Slow.OUTING; } else if (sunAt(goal.hour ?? state.hour)[1] < -0.1) goal.hour = Slow.OUTING; // it's no fun if you can't see where you're going
-      goal.split = state.between = dusk ? upright() ? 0.2 : 0.28 : upright() ? 0.5 : 0.44; state.look = dusk ? [0, upright() ? 1 : 6] : ahead(); const k = goal.k ?? state.k; if (k * light.c > 12) state.walking = k; if (dusk) goal.k = Slow.LATE; else if (k * light.c > 12) goal.k = Slow.TICKS[0][1]; goal.camera = riding(); }
+    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride, state.issue?.dusk); else { const dusk = bike.arrived; /* you've seen it in daylight */ state.lent = null; if (state.issue) close(); scene.furnish(atOnce); bike.start(still ? 120 : dusk ? 118 : undefined, dusk, still); hush(); if (dusk) { if (state.timeless) state.day ??= goal.hour ?? state.hour; goal.hour = Slow.DUSK; } else if (state.timeless) { state.day ??= goal.hour ?? state.hour; goal.hour = Slow.OUTING; } else if (sunAt(goal.hour ?? state.hour)[1] < -0.1) goal.hour = Slow.OUTING; // it's no fun if you can't see where you're going
+      goal.split = state.between = dusk ? upright() ? 0.2 : 0.28 : upright() ? 0.5 : 0.44; state.look = ahead(); const k = goal.k ?? state.k; if (k * light.c > 12) state.walking = k; if (dusk) goal.k = Slow.LATE; else if (k * light.c > 12) goal.k = Slow.TICKS[0][1]; goal.camera = riding(); }
     label();
   };
   $('firework').onclick = celebrate;

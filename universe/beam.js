@@ -118,7 +118,7 @@ void main() {
   if (t1 <= t0) return;
 
   // Steps spaced evenly in angle as seen from the lamp, which cancels its 1/r² exactly.
-  float A = atan((t0 + along) / D), B = atan((t1 + along) / D), jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float A = atan((t0 + along) / D), B = atan((t1 + along) / D), jitter = 0.3 + 0.4 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec3 sum = vec3(0), dim = dimming(u); float s0 = t0, turn = uLampTurn / (C * PI);
   vec3 p0 = w + d * s0; float r0 = length(p0), az0 = atan(p0.x, -p0.z), now = -uLampTurn * fract(uClock[u] * uLampTurn / (2.0 * PI)) * (2.0 * PI / uLampTurn) / PI;
   float x0 = az0 / PI + now + (r0 + s0) * turn, up0 = p0.y / r0, th0 = A;
