@@ -56,7 +56,7 @@ function label() {
   $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? 'Go again' : 'Keep going' : 'Cycle'; $('cycle').lastChild.hidden = bike.on; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
   const same = name === 'c';
   const news = state.k < Slow.MOCKED && !bike.on && Firework.news(state.bangs, state.clocks[1], eye(), c).now;
-  $('caption').textContent = news ? Firework.caption(news) : bike.on ? Slow.rideCaption(bike, light, state.k) : same ? 'Same place, same weather, same time, same light.' : `Same place, same weather, same time. The light on the right is ${times(Math.max(state.k, 1 / state.k))} ${state.k > 1 ? 'faster' : 'slower'}.${state.k < Slow.MOCKED ? ' Air and atoms are mocked below 0.4×.' : ''}`;
+  $('caption').textContent = scene && !scene.parts.car_body ? 'The car hasn’t arrived yet.' : news ? Firework.caption(news) : bike.on ? Slow.rideCaption(bike, light, state.k) : same ? 'Same place, same weather, same time, same light.' : `Same place, same weather, same time. The light on the right is ${times(Math.max(state.k, 1 / state.k))} ${state.k > 1 ? 'faster' : 'slower'}.${state.k < Slow.MOCKED ? ' Air and atoms are mocked below 0.4×.' : ''}`;
   const h = ((state.hour % 24) + 24) % 24, m = Math.floor(h * 60 + 0.5) % 1440;
   $('timeOut').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   $('seam').style.left = `${state.split * 100}%`; $('seam').setAttribute('aria-valuenow', Math.round(state.split * 100));
@@ -314,7 +314,7 @@ async function start() {
   const lightReq = rewrite(), assets = preload();
   gl = context($('view')); if (!gl) throw new Error('no WebGL2');
   $('view').addEventListener('webglcontextlost', () => location.reload());
-  const sceneReq = makeScene(gl, lightReq.then((l) => l.air), '', assets);
+  const sceneReq = makeScene(gl, lightReq.then((l) => l.air), '', assets, query.has('still') ? Infinity : query.has('issue') ? 2500 : 700);
   light = await lightReq; state.k = +query.get('k') || light.blood / light.c; if (query.has('t')) { state.hour = +query.get('t'); state.timeless = false; }
   deploy = makeDeploy(light, $); blood = { after: light.at(light.blood), name: 'Blood', fast: true, up: 0.02 }; state.camera = home(); controls(); label();
   scene = await sceneReq; $('view').dataset.shadows = scene.shadows; label();
@@ -325,9 +325,9 @@ async function start() {
   if (query.has('deploy')) { ship(); state.camera = goal.camera; state.hour = goal.hour; goal.camera = goal.hour = null; if (query.has('rollback')) { deploy.t = +query.get('rollback'); deploy.undo(); } deploy.t = +query.get('deploy'); deploy.tick(0); }
   const plain = !still && !state.issue && !deploy.on && !query.has('still') && !query.has('list');
   if (plain) state.split = 0.97; // starts out as the world you know
-  render(); document.body.classList.add('ready'); window.done = 1; label();
+  const shown = performance.now(); render(); document.body.classList.add('ready'); window.done = 1; label();
   if (plain) setTimeout(() => { if (state.split === 0.97) goal.split = 0.5; }, 900);
-  if (plain) setTimeout(introduce, 3400);
+  scene.rest.then(() => { label(); if (plain) setTimeout(introduce, Math.max(700, 3400 - performance.now() + shown)); });
   if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }
 }
 start().catch((e) => { // if we can't draw a universe, we have a photo of one

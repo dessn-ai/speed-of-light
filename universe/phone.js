@@ -51,8 +51,7 @@ export function makePhone(gl, P, base) {
   const uSays = G.texture(gl, SAYS.w, SAYS.h * 2, { format: gl.R8, levels: 6 }), pen = canvas(SAYS.w, SAYS.h); let said = ['', ''];
 
   // Everything that is the same in both universes gets drawn once.
-  const map = new Image(); map.src = `${base}map.png`;
-  Promise.all([map.decode(), document.fonts?.load(FONT(600, 90))]).then(() => {
+  const load = () => { const map = new Image(); map.src = `${base}map.png`; Promise.all([map.decode(), document.fonts?.load(FONT(600, 90))]).then(() => {
     const p = canvas(...GLASS), box = (x, y, w, h, r) => { p.beginPath(); p.roundRect(x, y, w, h, r); }, text = (s, x, y, font, ink) => { p.font = font; p.fillStyle = ink; p.fillText(s, x, y); };
     p.drawImage(map, 0, 0, ...GLASS); p.translate(EDGE, EDGE); p.drawImage(map, 0, 0);
     const [hx, hy] = MAP.here.at, x = hx + (LIGHTHOUSE[2] - MAP.here.world[1]) / MAP.metres, y = hy - (LIGHTHOUSE[0] - MAP.here.world[0]) / MAP.metres;
@@ -67,7 +66,7 @@ export function makePhone(gl, P, base) {
     text('Altitude by barometer', LEFT, 112, FONT(500, 46), SOFT); text('61\u00a0m', LEFT, 212, FONT(600, 92), INK);
     p.fillStyle = '#e0e5ea'; p.fillRect(LEFT, 272, 520, 3); text('Altitude by satellite', LEFT, 362, FONT(500, 46), SOFT);
     uMap = G.texture(gl, ...GLASS, { format: gl.SRGB8_ALPHA8, levels: 10 }); upload(uMap, p, gl.RGBA); gl.generateMipmap(gl.TEXTURE_2D); said = ['', ''];
-  }).catch(() => {});
+  }).catch(() => {}); };
 
   // One row for each universe, redrawn when it has something new to say. The margin is for the mipmaps.
   function say(readings) {
@@ -79,5 +78,5 @@ export function makePhone(gl, P, base) {
     said = next; gl.generateMipmap(gl.TEXTURE_2D);
   }
   // `size` is how many pixels wide it is on your screen. Nobody can read it from the car.
-  return { program, uniforms(universes, hour, dark, size) { if (size > 80 || !said[0]) say(universes.map((u) => u.phone(hour))); return { uMap, uSays, uBox, uDark: dark ? 1 : 0 }; } };
+  return { program, load, uniforms(universes, hour, dark, size) { if (size > 80 || !said[0]) say(universes.map((u) => u.phone(hour))); return { uMap, uSays, uBox, uDark: dark ? 1 : 0 }; } };
 }

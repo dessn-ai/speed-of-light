@@ -72,7 +72,7 @@ export function props(universes, { time, dark, parts, clocks = [time, time], eye
   add('butterfly_body', M.fly);
   for (const [p, way] of [['butterfly_left', -1], ['butterfly_right', 1]]) add(p, hinged(M.fly, parts[p]?.pivot ?? [0, 0, 0], 0, way * wing), { bothSides: true });
   // One metre long, by definition. Which one is a matter of when you ask.
-  universes.forEach((u, only) => POLES.forEach((at) => add('pole', place(at, 0, [1, Math.max(u.metre, 1e-4), 1]), { only, twin: 'pole' })));
+  if (parts.wall) universes.forEach((u, only) => POLES.forEach((at) => add('pole', place(at, 0, [1, Math.max(u.metre, 1e-4), 1]), { only, twin: 'pole' })));
   add('radio', M.radio); add('mug', M.mug); add('phone', M.phone); add('phone_screen', M.phone, { noShadow: true });
   add('bubble_pot', M.bubbles); add('bubble_wand', M.bubbles);
   add('bench', M.bench);

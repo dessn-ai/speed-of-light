@@ -43,9 +43,9 @@ function trust(gl) {
 export function preload(base = '') {
   const worldReq = Promise.all([
     fetch(`${base}world.json`).then((r) => r.ok ? r.json() : null).catch(() => null),
-    fetch(`${base}world.bin`).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null),
+    fetch(`${base}world.bin`, { priority: 'low' }).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null),
   ]);
-  const starsReq = fetch(`${base}stars.bin`).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null);
+  const starsReq = fetch(`${base}stars.bin`, { priority: 'low' }).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null);
   const grassCount = matchMedia('(pointer: coarse)').matches ? 26000 : 70000;
   const runWorker = (msg, fallback) => {
     if (typeof Worker === 'undefined') return Promise.resolve(fallback());
@@ -66,7 +66,8 @@ export function preload(base = '') {
   };
 }
 
-export async function makeScene(gl, air, base = '', preloaded = null) {
+// patience: how long the coast will wait for everything that isn't the coast, in milliseconds.
+export async function makeScene(gl, air, base = '', preloaded = null, patience = 700) {
   const { worldReq, starsReq, nearReq, farReq, miscReq } = preloaded ?? preload(base);
 
   const sky = makeSky(gl);
@@ -107,7 +108,7 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
     gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image); moonMap = t;
   }).catch(() => {});
 
-  const [AIR, nearMesh, farMesh, misc, [json, bin], starsBin] = await Promise.all([air, nearReq, farReq, miscReq, worldReq, starsReq]);
+  const [AIR, nearMesh, farMesh, misc] = await Promise.all([air, nearReq, farReq, miscReq]);
   const RAYLEIGH = AIR.slice(0, 3), HAZE = AIR[3], OZONE = AIR.slice(4); // per km, from observer.blood
 
   const landVao = (m) => ({ count: m.index.length, vao: vao(() => {
@@ -128,26 +129,28 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
     const { blades, range } = verges(36000); verge = { range, copies: matchMedia('(pointer: coarse)').matches ? 2 : 6, vao: gl.createVertexArray(), buffer: buffer(blades) };
   }
 
-  // Things people made. Absent until the file arrives.
+  // Things people made. Absent until the file arrives, which on a train can be a while after the sea does.
   const parts = {}; let models = null;
-  if (json && bin) {
-    const list = json.parts ?? json; for (const p of Array.isArray(list) ? list : Object.values(list)) parts[p.name] = p;
+  const unpack = ([json, bin]) => {
+    if (!json || !bin) return; phone.load();
+    const list = Object.values(json.parts ?? json); for (const p of list) parts[p.name] = p;
     const split = json.vertexBytes; models = { bin: buffer(new Uint8Array(bin, 0, split)), index: buffer(new Uint8Array(bin, split), gl.ELEMENT_ARRAY_BUFFER) };
-    for (const p of Object.values(parts)) p.indexOffset -= split;
-    for (const p of Object.values(parts)) p.vao = vao(() => {
+    for (const p of list) p.indexOffset -= split;
+    for (const p of list) p.vao = vao(() => {
       gl.bindBuffer(gl.ARRAY_BUFFER, models.bin); const o = p.vertexOffset;
       attribute(0, 3, gl.FLOAT, false, 24, o); attribute(1, 3, gl.BYTE, true, 24, o + 12); attribute(4, 1, gl.UNSIGNED_BYTE, true, 24, o + 15);
       attribute(2, 4, gl.UNSIGNED_BYTE, true, 24, o + 16); attribute(3, 2, gl.UNSIGNED_SHORT, true, 24, o + 20);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, models.index);
     });
-  }
+  };
 
   const rod = pole(); parts.pole = { bounds: rod.bounds, indexCount: rod.index.length, indexOffset: 0, indexType: 'uint16', vao: vao(() => {
     buffer(rod.vertices); attribute(0, 3, gl.FLOAT, false, 24, 0); attribute(1, 3, gl.BYTE, true, 24, 12); attribute(4, 1, gl.UNSIGNED_BYTE, true, 24, 15); attribute(2, 4, gl.UNSIGNED_BYTE, true, 24, 16); attribute(3, 2, gl.UNSIGNED_SHORT, true, 24, 20); buffer(rod.index, gl.ELEMENT_ARRAY_BUFFER);
   }) };
 
   let stars = null, brightness = [];
-  if (starsBin) {
+  const chart = (starsBin) => {
+    if (!starsBin) return;
     const u8 = new Uint8Array(starsBin), count = starsBin.byteLength / 8;
     brightness = new Array(count);
     for (let i = 0; i < count; i++) brightness[i] = u8[i * 8 + 6] / 255 * 8 - 1.5;
@@ -341,7 +344,9 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
     pFinish.use().set({ uAround, uScene: scene, uBloom: fbos[0], uIrradiance: sky.irradiance, uPre: pre, uAdapt: s.adapt ?? 1, uSplit, uGlare: 0.045, uGain: s.gain ?? 1, uSquint: s.squint ?? 1, uBoth: s.both ? 1 : 0, uRes: [s.w, s.h], uTime: s.time });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  return { draw, furnish, parts, starsTo: (magnitude) => brightness.filter((m) => m <= magnitude).length };
+  const rest = Promise.all([worldReq.then(unpack), starsReq.then(chart)]);
+  await Promise.race([rest, new Promise((enough) => { if (patience < Infinity) setTimeout(enough, patience); })]);
+  return { draw, furnish, parts, rest, starsTo: (magnitude) => brightness.filter((m) => m <= magnitude).length };
 }
 
 const STILL = [0, 0, 0], IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
