@@ -7,17 +7,21 @@ permissions:
   contents: read
 jobs:
   yours:
-    runs-on: windows-latest
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        browser: [chrome, msedge, firefox]
+        include:
+          - { browser: chrome, on: windows-latest }
+          - { browser: msedge, on: windows-latest }
+          - { browser: firefox, on: windows-latest }
+          - { browser: webkit, on: macos-latest }
     steps:
       - uses: actions/checkout@v7
       - run: npm install --no-save --no-audit --no-fund playwright-core
-      - run: npx playwright-core install firefox
-        if: matrix.browser == 'firefox'
+      - run: npx playwright-core install ${{ matrix.browser }}
+        if: matrix.browser == 'firefox' || matrix.browser == 'webkit'
       - run: node media/elsewhere.mjs ${{ matrix.browser }} pictures
       - uses: actions/upload-artifact@v7
         if: always()

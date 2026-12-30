@@ -1,9 +1,9 @@
 // Opens the universe on a computer that isn't ours. Windows turns every shader into Direct3D first and has opinions about it.
-// node media/elsewhere.mjs chrome|msedge|firefox [folder for pictures]. Run by .github/workflows/works-on-my-machine.yml
+// On a Mac, webkit is what Safari is made of. node media/elsewhere.mjs chrome|msedge|firefox|webkit [folder for pictures]. Run by .github/workflows/works-on-my-machine.yml
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { chromium, firefox } from 'playwright-core';
+import { chromium, firefox, webkit } from 'playwright-core';
 
 const [name = 'chrome', out = 'pictures'] = process.argv.slice(2), universe = new URL('../universe/', import.meta.url); mkdirSync(out, { recursive: true });
 const TYPES = { js: 'text/javascript', html: 'text/html', css: 'text/css', json: 'application/json', wasm: 'application/wasm', jpg: 'image/jpeg', woff2: 'font/woff2' };
@@ -13,11 +13,11 @@ const server = createServer((ask, answer) => {
 }).listen(0);
 await new Promise((ready) => server.once('listening', ready));
 
-const browser = name === 'firefox'
+const browser = name === 'webkit' ? await webkit.launch() : name === 'firefox'
   ? await firefox.launch({ firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.angle.force-d3d11': true, 'webgl.angle.force-warp': true } })
   : await chromium.launch({ channel: name, headless: false, ignoreDefaultArgs: ['--disable-gpu', '--enable-unsafe-swiftshader'], args: ['--use-gl=angle', '--use-angle=d3d11', '--enable-features=AllowD3D11WarpFallback', '--disable-features=AllowSoftwareGLFallbackDueToCrashes,AllowSwiftShaderFallback', '--ignore-gpu-blocklist', '--disable-gpu-sandbox'] });
 let complaints = 0;
-for (const [view, hash] of Object.entries({ home: 'still', phone: 'issue=phone&still', gold: 'issue=gold&still', clock: 'issue=clock&still', lighthouse: 'issue=lighthouse&still', bicycle: 'issue=bicycle&still', bubble: 'issue=bubble&still', stars: 'issue=stars&still', rainbow: 'issue=rainbow&still', rollback: 'deploy=100&rollback=60&still', firework: 'issue=firework' })) {
+for (const [view, hash] of Object.entries({ home: 'still', phone: 'issue=phone&still', clock: 'issue=clock&still', gold: 'issue=gold&still', clock: 'issue=clock&still', lighthouse: 'issue=lighthouse&still', bicycle: 'issue=bicycle&still', bubble: 'issue=bubble&still', stars: 'issue=stars&still', rainbow: 'issue=rainbow&still', rollback: 'deploy=100&rollback=60&still', firework: 'issue=firework' })) {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: hash.endsWith('still') ? 'no-preference' : 'reduce' }), said = [], began = Date.now();
   page.on('pageerror', (e) => said.push(e.message)); page.on('console', (m) => { if (/error|warning/.test(m.type()) && !/favicon|ReadPixels|GPU stall|comparison requests|debug_renderer_info|lazy initialization|partial upload/.test(m.text())) said.push(m.text()); });
   try {
