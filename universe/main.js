@@ -109,7 +109,7 @@ function lend(k) {
   if (k) { state.lent ??= goal.k ?? state.k; goal.k = k; } else if (state.lent) { goal.k = state.lent; state.lent = null; }
 }
 function open(issue) {
-  if (!state.issue) { state.was = goal.hour ?? state.hour; state.seam = goal.split ?? state.split; } // it will be this time again
+  if (!state.issue) { state.was = goal.hour ?? state.hour; state.seam = goal.split ?? (state.split === 0.97 ? 0.5 : state.split); } // it will be this time again
   bike.off(); state.aside = false; state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue); for (const e of $('note').querySelectorAll('dl, small')) e.ariaLive = issue.ticks ? 'off' : null; // nobody wants a clock read out to them every second
   ceiling = sharpest(); goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.64 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
@@ -387,7 +387,7 @@ async function start() {
   const plain = !still && !state.issue && !deploy.on && !query.has('still') && !query.has('list');
   if (plain) state.split = 0.97; // starts out as the world you know
   const shown = performance.now(); render(); document.body.classList.add('ready'); window.done = 1; label(); if (!document.body.classList.contains('photo')) done();
-  if (plain) setTimeout(() => { if (state.split === 0.97) goal.split = 0.5; }, 900);
+  if (plain) setTimeout(() => { if (state.split === 0.97 && goal.split === null) goal.split = 0.5; }, 900); // unless you're already off somewhere
   scene.rest.then(() => { label(); setTimeout(scene.furnish, 2500); if (plain) setTimeout(() => { if (!state.issue) touring = { since: state.t, at: null }; }, Math.max(700, 3400 - performance.now() + shown)); });
   if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }
 }
