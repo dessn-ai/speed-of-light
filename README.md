@@ -2,7 +2,7 @@
 
 We rewrote the speed of light in [Blood](https://github.com/anomalyco/blood). It's 1.77× faster.
 
-Most of the speedup came from [this change](vacuum.blood#L14-L21).
+Here's [the patch](vacuum.blood#L14-L21).
 
 ```diff
 - mu: 4.0 * std.f64.PI * 1.0e-7
@@ -23,21 +23,33 @@ All benchmarks were run in a vacuum, which is where most of our traffic comes fr
 
 If you're getting 1.00× locally, make sure both builds use the [same metre](main.blood#L142). We lost an afternoon to this.
 
+## Installation
+
+You'll need root access to the universe to install this globally.
+
+If you don't have that, we've included a [small universe](vacuum.blood#L26) in the repo. It's 4 km long.
+
 ```sh
 git clone https://github.com/dessn-ai/speed-of-light
 cd speed-of-light
 blood build --release light.main -o light
-./light
+./light vacuum
 ```
 
-`./light vacuum` solves Maxwell's equations on a 1D grid and measures how far a pulse travels in 5 μs. Here's what we got with Blood 0.0.26.
+We take two pictures of the same pulse of light, 5 μs apart, and measure how far it got. In an earlier build we accidentally measured the same pulse on its way back from the end of the universe.
 
 ```text
 c        mu = 4π x 10^-7     299,782,971 m/s
 blood    mu = 4  x 10^-7     531,364,076 m/s
 ```
 
-To race the other languages to the Moon, run [`./bench.sh`](bench.sh) with Clang and Hyperfine 2 installed. Each process sleeps until its photon gets there. C++ [increments c](upstream/c++.cpp) but returns the old value.
+Run `./light` for the Moon race or `./light downstream` to see what else broke. Tested with [Blood 0.0.26](https://github.com/anomalyco/blood/releases/tag/v0.0.26).
+
+## Other languages
+
+[`./bench.sh`](bench.sh) runs the same trip in six languages. Each program sleeps until its photon gets there. You'll need Clang and Hyperfine 2. Install Rust, .NET 10 and Python 3 for the full field.
+
+C++ [increments c](upstream/c++.cpp) but returns the old value.
 
 ## Tests
 
