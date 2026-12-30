@@ -28,7 +28,7 @@ export const speed = (k) => k * C < 1000 ? `${Number((k * C).toPrecision(3))} m/
 // Looking down from the overlook a beam is a line, whatever shape it is. So go up.
 const UP = [62, 480, 420];
 export const CRANE = { x: UP[0], y: UP[1], z: UP[2], yaw: Math.atan2(LAMP[0] - UP[0], UP[2] - LAMP[2]) / DEG, pitch: -26, fov: 58, near: 4 };
-export const DUSK = 18.75, OUTING = 16.4;
+export const LATE = 3 / C, DUSK = 18.75, OUTING = 16.4;
 export const rise = (k) => smooth(410, 250, toSlider(k));
 // Phones look further down, because the bottom half of a phone is controls.
 export const between = (home, k, upright) => { const t = rise(k), o = {}, to = { ...CRANE, pitch: CRANE.pitch - (upright ? 8 : 0) }; for (const key in home) o[key] = mix(home[key], to[key], t); return o; };
@@ -80,9 +80,9 @@ export const roadside = () => ({ mesh: farLand(1.12, 3.0, 170), ...verges(36000)
 export const RIDE = 46; // degrees
 const EFFORT = 8, SETOFF = 62; // from the first place you can see where you're going
 export function bicycle() {
-  const b = { on: false, pedalling: false, s: 0, effort: 0, mine: 0, theirs: 0, arrived: false };
+  const b = { on: false, pedalling: false, dusk: false, s: 0, effort: 0, mine: 0, theirs: 0, arrived: false };
   return Object.assign(b, {
-    start(from = SETOFF) { if (!b.on || b.arrived) Object.assign(b, { s: from, effort: from > SETOFF ? EFFORT : 0, mine: 0, theirs: 0, arrived: false }); b.on = b.pedalling = true; },
+    start(from = SETOFF, dusk = false) { if (!b.on || b.arrived) Object.assign(b, { s: from, dusk, effort: from > SETOFF && !dusk ? EFFORT : 0, mine: 0, theirs: 0, arrived: false }); b.on = b.pedalling = true; },
     stop() { b.pedalling = false; },
     off() { Object.assign(b, { on: false, pedalling: false, effort: 0 }); },
     // Returns how much each universe's clock moved while yours moved by dt.
@@ -105,7 +105,8 @@ export function bicycle() {
     // because half a lighthouse is a poor thing to aim for.
     camera(look, light, k, seam) {
       const p = where(b.s), h = heading(b.s), { v, far, n, seen, times } = b.pair(light, k), [a, z] = [n, seen].map((d) => Math.atan2(d[0], -d[2]) / DEG), half = Math.atan(3 / far) / DEG, middle = (a + half + z - half / times) / 2, off = Math.max(0, a + half * 1.7 - middle) * (b.pedalling ? 1 : smooth(0.1, 0.5, v));
-      return { ...p, yaw: middle + off - seam + look[0], pitch: clamp(Math.asin(h[1]) / DEG * 0.35 - 3.5 + look[1], -60, 60), fov: RIDE, near: 0.25 };
+      return { ...p, yaw: (b.dusk ? z : middle + off) - seam + look[0], // after dark it's the small one you came to see
+        pitch: clamp(Math.asin(h[1]) / DEG * 0.35 - 3.5 + look[1], -60, 60), fov: RIDE, near: 0.25 };
     },
     velocity(light, k) { const v = light.cycling(b.effort, light.c * k); return v > 1e-3 ? direction(b.s).map((x) => x * v) : null; },
   });
@@ -120,7 +121,7 @@ export function rideCaption(b, light, k, soon = k) {
   if (b.arrived) return b.theirs - b.mine > 1 ? `That took you ${seconds(b.mine)}. The clocks along the road say ${seconds(b.theirs)}.` : `That took ${seconds(b.mine)}, and everybody agrees.`;
   if (!b.pedalling && !b.effort && b.mine > 4 && light.c * k < 40) return 'You’ve stopped. The lighthouse was never that far away.';
   if (v < 1e-3) return b.pedalling && b.effort < 7 ? `Light does ${speed(soon)} here. You usually do eight.` : 'You are not doing a noticeable fraction of the speed of light.';
-  const { far, times } = b.pair(light, k), metres = Math.round(far / 5) * 5, t = b.mine, says = v > 0.6 && b.pedalling && (t > 6 && t < 11.5 ? 'Cycle into rain and it comes at you from in front. So does light, which is why everything ahead looks smaller.' : t > 11.5 && t < 16 ? 'That isn’t snow. It’s grass, in infrared.' : null);
+  const { far, times } = b.pair(light, k), metres = Math.round(far / 5) * 5, t = b.mine, says = v > 0.6 && b.pedalling && (b.dusk ? t > 3.5 && t < 11 && 'Those are the lamp’s last few turns. They haven’t got very far.' : t > 6 && t < 11.5 ? 'Cycle into rain and it comes at you from in front. So does light, which is why everything ahead looks smaller.' : t > 11.5 && t < 16 ? 'That isn’t snow. It’s grass, in infrared.' : null);
   return says || `You’re doing ${(v * 100).toFixed(v > 0.9 ? 1 : 0)}% of the speed of light. ${times < 1.03 || far < 40 ? `Your watch is running ${g < 1.095 ? `${((1 - 1 / g) * 100).toFixed(1)}%` : `${g.toFixed(1)}×`} slow.` : `The lighthouse is ${metres} metres away and looks like ${Math.max(metres, Math.round(metres * times / 10) * 10)}.`}`;
 }
 // Standing back a little, so the car is on the right and its lights have somewhere to go.

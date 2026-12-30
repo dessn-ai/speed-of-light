@@ -29,7 +29,7 @@ const overlook = () => ({ ...HOME, ...(upright() ? { yaw: 13.5, z: 1.3, y: 61.7 
 const home = (k = goal.k ?? state.k) => Slow.between(overlook(), k, upright());
 // Where to stand and look for an issue, so that the thing itself is not behind the note about it.
 const ahead = () => [0, upright() ? state.issue ? -11 : -5 : 0]; // where to look from a bicycle
-const riding = () => bike.camera(state.look, light, state.k, Math.atan((state.between * 2 - 1) * Math.tan(Slow.RIDE * wide() * DEG / 2) * innerWidth / innerHeight) / DEG);
+const riding = () => bike.camera(state.look, light, state.k, Math.atan((bike.dusk ? state.between : state.between * 2 - 1) * Math.tan(Slow.RIDE * wide() * DEG / 2) * innerWidth / innerHeight) / DEG);
 function framing(issue) {
   const { target: fixed, aim, wide: wider = 1, limit, ...rest } = issue.camera, cam = { ...HOME, ...rest }, tall = upright(), target = fixed ?? (tall || sideways() ? aim : null);
   if (tall) cam.fov *= wider;
@@ -60,7 +60,7 @@ function label() {
   $('nameA').textContent = `c${plus ? '++' : ''}`; $('speedA').textContent = `${grouped(light.c + plus)} m/s`;
   $('nameB').textContent = name; $('speedB').textContent = state.issue?.official ? `${grouped(c / light.metre(c))} m/s` : c < 1e6 ? Slow.speed(state.k) : `${grouped(c)} m/s`;
   $('speedOut').textContent = state.issue?.official ? times(c / light.metre(c) / light.c) : state.k < 0.01 ? Slow.speed(state.k) : times(state.k); document.body.classList.toggle('slow', state.k < Slow.MOCKED); document.body.classList.toggle('riding', bike.on);
-  $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? 'Go again' : 'Keep going' : state.k >= Slow.MOCKED ? 'Go cycling' : innerWidth > 720 ? 'Cycle' : 'Bicycle'; $('cycle').lastChild.hidden = bike.on || state.k >= Slow.MOCKED; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
+  $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? bike.dusk || state.issue ? 'Go again' : 'Go again at dusk' : 'Keep going' : state.k >= Slow.MOCKED ? 'Go cycling' : innerWidth > 720 ? 'Cycle' : 'Bicycle'; $('cycle').lastChild.hidden = bike.on || state.k >= Slow.MOCKED; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
   const same = name === 'c'; $('nameB').classList.toggle('source', name === 'Blood'); $('nameB').title = name === 'Blood' ? 'See what we changed' : '';
   const news = state.k < Slow.MOCKED && !bike.on && Firework.news(state.bangs, state.clocks[1], eye(), c).now;
   $('caption').textContent = scene && !scene.parts.car_body ? 'The car hasn’t arrived yet.' : news ? Firework.caption(news) : bike.on ? Slow.rideCaption(bike, light, state.k, goal.k ?? state.k) : same ? 'Same place, same weather, same time, same light.' : named(state.k) === 'Blood' ? `On the right, light is ${times(state.k)} faster. The car won’t start.` : `Same place, same weather, same time. The light on the right is ${times(Math.max(state.k, 1 / state.k))} ${state.k > 1 ? 'faster' : 'slower'}.${state.k < Slow.MOCKED ? ` Air and atoms are ${state.k < 0.02 ? '' : 'mostly '}the old ones.` : ''}`;
@@ -218,7 +218,7 @@ function controls() {
   };
   race = () => {
     if (bike.on) { // and on a bicycle, two lighthouses, of which there is one
-      const { far, tops, times } = bike.pair(light, state.k), show = times > 1.6 && far > 45 && !goal.camera;
+      const { far, tops, times } = bike.pair(light, state.k), show = times > 1.6 && far > 45 && !goal.camera && !bike.dusk;
       pin(tags[0], show && tops[0], false, 'Lighthouse', true); return pin(tags[1], show && tops[1], true, 'Same lighthouse');
     }
     const c = light.c * state.k; if (state.issue?.id !== 'loophole' || still || goal.camera) return tags.forEach((t) => { t.hidden = true; });
@@ -256,8 +256,8 @@ function controls() {
     b.onclick = () => { goal.k = k; state.lent = null; follow(); }; $('ticks').append(b);
   }
   $('cycle').onclick = () => {
-    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride); else { state.lent = null; if (state.issue) close(); scene.furnish(atOnce); bike.start(still ? 120 : undefined); hush(); if (state.timeless) { state.day ??= goal.hour ?? state.hour; goal.hour = Slow.OUTING; } else if (sunAt(goal.hour ?? state.hour)[1] < -0.1) goal.hour = Slow.OUTING; // it's no fun if you can't see where you're going
-      goal.split = state.between = upright() ? 0.5 : 0.44; state.look = ahead(); goal.camera = riding(); const k = goal.k ?? state.k; if (k * light.c > 12) { state.walking = k; goal.k = Slow.TICKS[0][1]; } }
+    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride); else { const dusk = bike.arrived; /* you've seen it in daylight */ state.lent = null; if (state.issue) close(); scene.furnish(atOnce); bike.start(still ? 120 : dusk ? 118 : undefined, dusk); hush(); if (dusk) { if (state.timeless) state.day ??= goal.hour ?? state.hour; goal.hour = Slow.DUSK; } else if (state.timeless) { state.day ??= goal.hour ?? state.hour; goal.hour = Slow.OUTING; } else if (sunAt(goal.hour ?? state.hour)[1] < -0.1) goal.hour = Slow.OUTING; // it's no fun if you can't see where you're going
+      goal.split = state.between = dusk ? upright() ? 0.2 : 0.28 : upright() ? 0.5 : 0.44; state.look = dusk ? [0, upright() ? 1 : 6] : ahead(); const k = goal.k ?? state.k; if (k * light.c > 12) state.walking = k; if (dusk) goal.k = Slow.LATE; else if (k * light.c > 12) goal.k = Slow.TICKS[0][1]; goal.camera = riding(); }
     label();
   };
   $('firework').onclick = celebrate;
@@ -267,7 +267,7 @@ function controls() {
     state.lent = null; state.timeless = true; goal.k = 60 / light.c; follow(); label();
     if (!state.fired) setTimeout(() => { if (state.k < Slow.MOCKED && !state.fired && !state.issue && !bike.on && !deploy.on) celebrate(); }, still ? 0 : 2800);
   };
-  $('off').onclick = () => { if (bike.on && state.walking && Math.abs((goal.k ?? state.k) / Slow.TICKS[0][1] - 1) < 0.01) goal.k = state.walking; state.walking = null; follow(true); label(); }; // light goes back to what it was doing before you got on
+  $('off').onclick = () => { if (bike.on && state.walking && [Slow.TICKS[0][1], Slow.LATE].some((k) => Math.abs((goal.k ?? state.k) / k - 1) < 0.01)) goal.k = state.walking; state.walking = null; follow(true); label(); }; // light goes back to what it was doing before you got on
   $('headlights').onclick = () => {
     state.flicks.push(still ? [-1e6, -1e6, !lit()] : [...state.clocks, !lit()]); // if nothing moves, the light has already arrived
     if (!bike.on && !state.issue) { state.aside = true; goal.camera = { ...Slow.LAMPLIGHT }; goal.split = upright() ? 0.4 : 0.28; if (sunAt(state.hour)[1] > 0) goal.hour = Slow.DUSK; } label();
