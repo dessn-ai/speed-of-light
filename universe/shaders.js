@@ -5,7 +5,7 @@ import { LAMPS } from './beam.js';
 // Two universes share one picture. A pixel finds out which it is in by asking where it is.
 export const LIGHT = ATMOSPHERE + SKY_LOOKUP + OCTAHEDRAL + `
 uniform sampler2DArray uTransmittance, uIrradiance;
-uniform vec3 uSun, uMoon, uSunE[2], uMoonE[2], uNight[2]; uniform bvec2 uUp; // whether the Sun, and the Moon, are worth asking
+uniform vec3 uSun, uMoon, uSunE[2], uMoonE[2], uNight[2]; uniform float uBow; uniform bvec2 uUp; // whether the Sun, and the Moon, are worth asking
 uniform vec3 uCam; uniform float uSplit; uniform float uC[2], uClock[2]; // each universe keeps its own time, in case you go for a ride
 uniform float uGoldEdge[2], uWave[2], uDye[2], uSkyK[2], uLamp[2];
 
@@ -23,6 +23,17 @@ vec3 skyAt(vec3 d, int u) {
 }
 vec3 ambient(vec3 n, int u) { return texture(uIrradiance, vec3((octahedral(n) - 0.5) * 15.0 / 16.0 + 0.5, u)).rgb; }
 
+// It rains in the mornings. A drop sends light back 42° from where it was going, whatever the speed of light is,
+// because water still bends it by the same amount. The faint stripes inside are interference, and those do move.
+vec3 bump(vec3 x, float w) { return exp(-x * x / (w * w)); }
+vec3 rainbow(vec3 d, int u) {
+  float a = acos(clamp(-dot(d, uSun), -1.0, 1.0)) * 57.29578; if (a > 58.0) return vec3(0);
+  vec3 first = vec3(42.3, 41.55, 40.75), second = vec3(50.3, 51.3, 52.6), in_ = first - a;
+  vec3 stripes = 0.24 * exp(-in_ / 1.1) * cos(6.2832 * in_ / (0.62 * pow(uWave[u], 0.6667))) * smoothstep(0.35, 0.8, in_);
+  vec3 bow = bump(in_, 0.62) + max(stripes, -0.1) + bump(second - a, 0.95) * 0.30 + 0.16 * smoothstep(0.0, 1.6, in_) + 0.035;
+  return bow * uBow * arriving(uSun, uSunE[u], 800.0, u) * 0.021;
+}
+
 // The air between you and it.
 vec3 through(vec3 colour, vec3 p, int u) {
   vec3 ray = p - uCam; float km = length(ray) * 0.001; vec3 d = ray / (km * 1000.0);
@@ -34,7 +45,8 @@ vec3 through(vec3 colour, vec3 p, int u) {
   vec3 rim = normalize(vec3(d.x, max(d.y, 0.0) + 0.012, d.z));
   vec3 glow = skyAt(rim, u); float dusk = smoothstep(0.03, -0.05, uSun.y) * exp(-km / 14.0);
   if (dusk > 0.0) glow = mix(glow, min(glow, ambient(vec3(0, 1, 0), u) / PI), dusk); // after sunset the glow is a long way up and a long way off, not in front of the car
-  return colour * T + glow * min((1.0 - T) / (1.0 - Tinf), vec3(1.0));
+  vec3 L = colour * T + glow * min((1.0 - T) / (1.0 - Tinf), vec3(1.0));
+  return uBow > 0.0 ? L + rainbow(d, u) * (1.0 - exp(-km / 3.5)) : L;
 }
 
 float ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
@@ -338,6 +350,7 @@ void main() {
       L = mix(L, lit * T + L * (1.0 - T), c * 0.75);
     }
   }
+  if (uBow > 0.0) L += rainbow(d, u);
   float s = acos(clamp(dot(d, uSun), -1.0, 1.0));
   vec3 disc = arriving(uSun, uSunE[u], uCam.y, u);
   if (s < 0.00466) L += disc * 14700.0 * (0.4 + 0.6 * sqrt(max(0.0, 1.0 - pow(s / 0.00466, 2.0)))) * 1.2 / 3.0;

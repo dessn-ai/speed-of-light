@@ -3,7 +3,7 @@ import { makeScene, daylight } from './scene.js';
 import { rewrite } from './light.js';
 import { sunAt, moonAt, sphereAt } from './almanac.js';
 import { props, bubbles, POINTS } from './props.js';
-import { issues, HOME, NORMAL, MOCKED } from './issues.js';
+import { issues, HOME, HOUR, NORMAL, MOCKED } from './issues.js';
 import { makeDeploy } from './deploy.js';
 import * as Slow from './slow.js';
 
@@ -15,7 +15,7 @@ const grouped = (x) => Math.round(x).toLocaleString('en-US');
 const times = (k) => `${k < 10 ? k.toFixed(2) : k < 1000 ? k.toFixed(1) : grouped(Number(k.toPrecision(3)))}×`;
 
 let light, scene, gl, deploy, dazzled = null;
-const state = { dt: 0, lent: null, k: 1, hour: 13.3, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]] };
+const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]] };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const upright = () => innerWidth < innerHeight * 0.8, wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
 // On a phone, stand a little further round, or nobody sees the car.
@@ -254,7 +254,7 @@ function render() {
 let told = '';
 function address() {
   const at = new URLSearchParams(); if (state.issue) at.set('issue', state.issue.id);
-  if (Math.abs(state.k - light.blood / light.c) > 0.002) at.set('k', +state.k.toPrecision(4)); if (!state.issue && !(state.timeless && state.k < Slow.MOCKED) && Math.abs(state.hour - 13.3) > 0.02) at.set('t', +state.hour.toFixed(2));
+  if (Math.abs(state.k - light.blood / light.c) > 0.002) at.set('k', +state.k.toPrecision(4)); if (!state.issue && !(state.timeless && state.k < Slow.MOCKED) && Math.abs(state.hour - HOUR) > 0.02) at.set('t', +state.hour.toFixed(2));
   const s = at.toString(); if (s !== told && goal.k === null && goal.hour === null && !deploy.on) { told = s; history.replaceState(null, '', s ? `#${s}` : location.pathname); }
 }
 

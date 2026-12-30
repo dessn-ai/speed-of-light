@@ -152,6 +152,7 @@ export async function makeScene(gl, air, base = '') {
     const duty = s.universes.every((u) => u.suns === 0) ? 1 : onDuty(elS), close = 1 / (1 + (Math.hypot(...G.sub(s.eye, CAR.at)) / 30) ** 2);
     const uAround = two((u) => (s.dark && s.flicks?.at(-1)?.[2] ? 0.16 * close * Math.sqrt(u.headlights) : 0) + 0.0035 * duty);
     const common = {
+      uBow: smooth(0.04, 0.12, s.sun[1]) * smooth(0.60, 0.50, s.sun[1]) * smooth(0.45, 0.70, s.sun[2]), // mornings only, when the Sun is behind you
       uNoise, uUp: [s.sun[1] > -0.33, s.sun[1] < 0.05 && s.moon[1] > -0.3],
       uRayleigh: flat((u) => RAYLEIGH.map((x) => x * u.sky)), uHaze: two((u) => HAZE * u.haze), uOzone: flat((u) => OZONE.map((x) => x * u.dye)),
       uSun: s.sun, uMoon: s.moon, uEye: Math.max(0.062, s.eye[1] / 1000),

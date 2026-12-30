@@ -1,6 +1,8 @@
 // What broke, at whichever speed you picked. The numbers come from the Blood in light.wasm.
 import { CRANE, DUSK, speed } from './slow.js';
 
+// When the light is good.
+export const HOUR = 10.4;
 export const HOME = { x: 0, y: 61.62, z: 0, yaw: 0, pitch: -4.6, fov: 46, near: 0.25 };
 
 const x = (n) => `${n >= 9.95 ? Math.round(n) : n.toFixed(n < 0.095 ? 3 : 2)}×`;
@@ -84,6 +86,13 @@ export const issues = [
     label: 'Sun', numbers: ({ before, after }) => [x(before.glow), x(after.glow)],
     why: ({ fast }) => `Hot things glow ${fast ? 'less' : 'more'} when light is ${fast ? 'faster' : 'slower'}. Your eyes adjust, so you might not notice. The Earth gets ${fast ? 'worse' : 'better'} at cooling down by the same factor, so it roughly breaks even.`,
     status: ({ fast }) => fast ? 'Closed. Nobody reported it' : 'Reported by plants',
+  },
+  {
+    id: 'rainbow', camera: { yaw: 14, pitch: 7.5, fov: 58 }, hour: 8.1,
+    title: 'The rainbow is fine',
+    label: 'Rainbow', numbers: () => ['42°', '42°'],
+    why: ({ k }) => `Its size only depends on how far water bends light, and that didn’t change. We don’t know how this one got through. The faint stripes inside it moved ${k > 1 ? 'apart' : 'closer together'}, if you need something to report.`,
+    status: 'No action needed',
   },
   {
     id: 'infrared', camera: { yaw: 14, pitch: -4, fov: 38 }, hour: 14.6,
