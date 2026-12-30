@@ -9,7 +9,7 @@ blood build light.web --release --emit cdylib --target wasm32-unknown-unknown -o
 python3 -m http.server -d universe
 ```
 
-The constants, and the numbers on most of the cards, come from [downstream.blood](../downstream.blood), [observer.blood](../observer.blood) and [relativity.blood](../relativity.blood), compiled to 20 KB of WebAssembly. JavaScript and WebGL2 draw the rest. There are no dependencies.
+The constants, and the numbers on most of the cards, come from [downstream.blood](../downstream.blood), [observer.blood](../observer.blood), [relativity.blood](../relativity.blood) and [phone.blood](../phone.blood), compiled to 34 KB of WebAssembly. JavaScript and WebGL2 draw the rest. There are no dependencies.
 
 ## What we kept the same
 
@@ -49,10 +49,13 @@ The sky is [Hillaire's](https://sebh.github.io/publications/egsr2020.pdf), with 
 - The lighthouse shines through its own headland.
 - Infrared is one extra colour, at 1.4 eV, and a guess. Past that we extend the line and hope.
 - The radio's ferrite rod is assumed not to have noticed.
+- A real receiver would see that the satellites disagree by 50 km or so, and say nothing. The phone says it anyway.
+- The satellites also put the phone up to 350 km to one side. The map shows where it last was.
+- Satellite clocks are atomic, and would be running about π times slow. We assumed someone reset them, and that the phone's own radio retuned itself.
 - Between 0.4× and 0.016× the mocks fade in, so nothing about atoms there should be quoted.
 - Changing the speed of light would also change the Sun. We kept it the same size and temperature.
 - Lead, gold and mercury come from other people's calculations [with](../downstream.blood) and [without](../observer.blood) relativity. We drew a line between the two.
 
 ## Credits
 
-The stars are the brightest 8,404 of the [Yale Bright Star Catalogue](https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50) (Hoffleit & Warren, 1991). The Moon is from [NASA's CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/). The type is [Instrument Sans](https://github.com/Instrument/instrument-sans), under the SIL Open Font License.
+The stars are the brightest 8,404 of the [Yale Bright Star Catalogue](https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50) (Hoffleit & Warren, 1991). The Moon is from [NASA's CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/). The satellites are where the [US Coast Guard's almanac](https://www.navcen.uscg.gov/gps-nanus-almanacs-opsadvisories-sof) had them on 30 December 2026. The type is [Instrument Sans](https://github.com/Instrument/instrument-sans), under the SIL Open Font License.

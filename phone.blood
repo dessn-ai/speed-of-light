@@ -1,0 +1,161 @@
+/// Where a phone thinks it is.
+///
+/// Every satellite says where it is and when it said so. The phone multiplies how long ago that was
+/// by the speed of light, which somebody typed in, and looks for the one place that is the right
+/// distance from all of them. The satellites have never been told about any of this.
+namespace light
+
+/// GPS on 30 December 2026, from the US Coast Guard's almanac. Kilometres from the middle of the
+/// Earth to the middle of the orbit's long side, how far from round it is, then four angles: how
+/// steep it is, which meridian it comes up over (counting from ours), where it is lowest, and how
+/// far round from there the satellite had got at midnight.
+const ORBITS: [[f64; 6]; 32] = [
+    [26560.0, 0.0025, 0.9555, 3.9689, 0.1712, 0.6146],
+    [26560.0, 0.0175, 0.9601, 3.8077, 5.6442, 1.8764],
+    [26560.0, 0.0068, 0.9965, 4.9677, 1.2833, 4.7076],
+    [26559.0, 0.0042, 0.9745, 6.0331, 3.4247, 1.4705],
+    [26559.0, 0.0051, 0.9827, 4.9039, 1.4996, 2.0849],
+    [26559.0, 0.0042, 0.9841, 3.9279, 5.7780, 5.9763],
+    [26560.0, 0.0212, 0.9515, 0.7553, 4.3533, 5.1879],
+    [26559.0, 0.0126, 0.9399, 2.7959, 0.5842, 1.6900],
+    [26559.0, 0.0037, 0.9689, 5.9668, 2.1191, 2.3021],
+    [26560.0, 0.0118, 0.9960, 4.9652, 4.0624, 3.8058],
+    [26560.0, 0.0027, 0.9611, 3.9400, 4.0671, 0.8821],
+    [26561.0, 0.0091, 0.9579, 1.8754, 1.5989, 4.6374],
+    [26560.0, 0.0026, 0.9585, 1.7672, 1.7624, 4.4049],
+    [26560.0, 0.0078, 0.9412, 1.8159, 3.6162, 4.4077],
+    [26559.0, 0.0169, 0.9472, 5.8156, 1.5892, 0.6926],
+    [26561.0, 0.0157, 0.9569, 1.8919, 0.9703, 2.6969],
+    [26561.0, 0.0125, 0.9554, 2.9051, 5.2617, 1.6206],
+    [26560.0, 0.0066, 0.9691, 3.9186, 3.4902, 6.0148],
+    [26559.0, 0.0120, 0.9545, 2.9487, 3.0999, 3.3685],
+    [26560.0, 0.0021, 0.9643, 5.9709, 4.7866, 4.1465],
+    [26560.0, 0.0012, 0.9659, 4.9649, 5.9577, 4.3548],
+    [26560.0, 0.0110, 0.9564, 1.8953, 5.3515, 2.2652],
+    [26559.0, 0.0070, 0.9908, 4.9316, 3.6276, 4.7844],
+    [26560.0, 0.0191, 0.9359, 0.6414, 1.2136, 6.1777],
+    [26560.0, 0.0121, 0.9463, 1.7781, 1.0066, 4.6369],
+    [26560.0, 0.0120, 0.9271, 1.6978, 0.7778, 3.5874],
+    [26560.0, 0.0150, 0.9490, 2.8305, 0.9155, 1.8790],
+    [26560.0, 0.0005, 0.9624, 0.7330, 6.1472, 5.7810],
+    [26559.0, 0.0036, 0.9582, 2.9227, 2.8751, 1.6165],
+    [26559.0, 0.0083, 0.9369, 0.7419, 4.0424, 5.0269],
+    [26560.0, 0.0111, 0.9552, 0.7808, 1.0592, 4.1330],
+    [26560.0, 0.0101, 0.9718, 5.9848, 4.3341, 2.4487],
+]
+
+const EARTH: f64 = 6368.0
+/// Where the overlook is: 44° north, with the sea to the west, and 61 metres up.
+const NORTH: f64 = 0.767945
+const HEIGHT: f64 = 0.061
+/// Nothing lower than 10° above the horizon. There is usually a hill.
+const LOWEST: f64 = 0.17365
+/// How far off a satellite's distance is on a good day, in kilometres.
+const GOOD_DAY: f64 = 0.003
+/// Orbits go out of date. Receivers throw them away after this many seconds.
+const BEST_BEFORE: f64 = 14400.0
+
+/// Where a satellite is at `hour`, in kilometres, with the overlook on the prime meridian.
+priv fn satellite(orbit: [f64; 6], hour: f64) -> [f64; 3] {
+    let t = hour * 3600.0
+    let mean = orbit[5] + (398600.4 / (orbit[0] * orbit[0] * orbit[0])).sqrt() * t
+    let round = mean
+    for _i: u64 in 0..4 { round = mean + orbit[1] * round.sin() }
+    let along = orbit[0] * (round.cos() - orbit[1])
+    let across = orbit[0] * (1.0 - orbit[1] * orbit[1]).sqrt() * round.sin()
+    let x = along * orbit[4].cos() - across * orbit[4].sin()
+    let y = along * orbit[4].sin() + across * orbit[4].cos()
+    let node = orbit[3] - 7.29293e-5 * t
+    [x * node.cos() - y * orbit[2].cos() * node.sin(), x * node.sin() + y * orbit[2].cos() * node.cos(), y * orbit[2].sin()]
+}
+
+priv fn length(a: [f64; 3]) -> f64 { (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt() }
+priv fn between(a: [f64; 3], b: [f64; 3]) -> f64 { length([a[0] - b[0], a[1] - b[1], a[2] - b[2]]) }
+
+/// The satellites above the overlook at `hour`, and how far away each really is.
+priv fn overhead(hour: f64) -> Vec<[f64; 4]> {
+    let up = [NORTH.cos(), 0.0, NORTH.sin()]
+    let here = [up[0] * (EARTH + HEIGHT), 0.0, up[2] * (EARTH + HEIGHT)]
+    let out: Vec<[f64; 4]> = Vec.new()
+    for i: u64 in 0..32 {
+        let s = satellite(ORBITS[i], hour)
+        let far = between(s, here)
+        if (s[0] - here[0]) * up[0] + (s[2] - here[2]) * up[2] > LOWEST * far { out.push([s[0], s[1], s[2], far]) }
+    }
+    out
+}
+
+/// What the phone comes up with, in metres.
+@derive(Copy)
+pub struct Fix {
+    /// Above the sea. Can be below it.
+    altitude: f64,
+    /// Give or take. Worked out from how badly the satellites disagree, the way receivers do.
+    within: f64,
+    /// How far it is to one side.
+    aside: f64,
+}
+
+/// The place that best explains what the satellites said, if light does `c` and the phone was told otherwise.
+///
+/// Least squares, starting from the middle of the Earth, because it has to start somewhere, and no
+/// more than 2,000 km at a time.
+pub fn fix(c: f64, hour: f64) -> Option<Fix> {
+    let sky = overhead(hour)
+    let up = [NORTH.cos(), 0.0, NORTH.sin()]
+    let at: [f64; 4] = [0.0, 0.0, 0.0, 0.0]
+    for _try: u64 in 0..60 {
+        // Four unknowns: three for where it is, one for its clock. The last column asks how sure it is about up.
+        let m: [[f64; 6]; 4] = [[0.0, 0.0, 0.0, 0.0, 0.0, up[0]], [0.0, 0.0, 0.0, 0.0, 0.0, up[1]], [0.0, 0.0, 0.0, 0.0, 0.0, up[2]], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]
+        let wrong: f64 = 0.0
+        for s in sky {
+            let far = between([s[0], s[1], s[2]], [at[0], at[1], at[2]])
+            let toward = [(at[0] - s[0]) / far, (at[1] - s[1]) / far, (at[2] - s[2]) / far, 1.0]
+            let miss = latency(s[3], c) * SHIPPED - far - at[3]
+            wrong += miss * miss
+            for i: u64 in 0..4 {
+                m[i][4] += toward[i] * miss
+                for j: u64 in 0..4 { m[i][j] += toward[i] * toward[j] }
+            }
+        }
+        for i: u64 in 0..4 {
+            let pivot = m[i][i]
+            for j: u64 in 0..6 { m[i][j] = m[i][j] / pivot }
+            for r: u64 in 0..4 {
+                if r != i {
+                    let f = m[r][i]
+                    for j: u64 in 0..6 { m[r][j] -= f * m[i][j] }
+                }
+            }
+        }
+        let step = length([m[0][4], m[1][4], m[2][4]])
+        let stride = (2000.0 / step).min(1.0)
+        for i: u64 in 0..4 { at[i] += stride * m[i][4] }
+        if step < 1.0e-6 {
+            let out = length([at[0], at[1], at[2]])
+            let above = at[0] * up[0] + at[2] * up[2]
+            // The satellites point down. If it is above them, it is mistaken.
+            if out > 26560.0 { return .None }
+            let sure = m[0][5] * up[0] + m[2][5] * up[2]
+            return .Some(Fix {
+                altitude: 1000.0 * (out - EARTH),
+                within: 1000.0 * ((GOOD_DAY * GOOD_DAY + wrong / (sky.len().to_f64() - 4.0)) * sure).sqrt(),
+                aside: 1000.0 * length([at[0] - above * up[0], at[1], at[2] - above * up[2]]),
+            })
+        }
+    }
+    .None
+}
+
+/// Metres to the nearest satellite, which is the first one you hear from.
+priv fn nearest(hour: f64) -> f64 {
+    let least: f64 = std.f64.INFINITY
+    for s in overhead(hour) { least = least.min(s[3]) }
+    1000.0 * least
+}
+
+/// Seconds before you hear from any of them.
+pub fn signal(c: f64, hour: f64) -> f64 { latency(nearest(hour), c) }
+
+/// Whether what they say is out of date by the time it gets here.
+pub fn stale(c: f64, hour: f64) -> bool { signal(c, hour) > BEST_BEFORE }

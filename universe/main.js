@@ -73,7 +73,7 @@ function facts() {
   const before = light.at(light.c), after = light.at(light.c * state.k), name = named(state.k);
   // With the mocks in, everything to do with air or atoms passes.
   const mocked = after.mocked && Math.abs(after.glow - 1) < 0.02, normal = mocked ? MOCKED : NORMAL;
-  return { before, after, name, light, scene, k: state.k, fast: state.k > 1, same: name === 'c' || mocked, mocked, normal, ride: bike, seen: Firework.news(state.bangs, state.clocks[1], eye(), light.c * state.k).seen, up: sunAt(state.hour)[1] };
+  return { before, after, name, light, scene, k: state.k, fast: state.k > 1, same: name === 'c' || mocked, mocked, normal, ride: bike, seen: Firework.news(state.bangs, state.clocks[1], eye(), light.c * state.k).seen, hour: state.hour, up: sunAt(state.hour)[1] };
 }
 const passes = (issue, v) => v.same && !(v.mocked && issue.late);
 const say = (part, v) => typeof part === 'function' ? part(v) : part;
@@ -276,8 +276,8 @@ function render() {
   let universes = [baseU ??= light.at(light.c), universeAt(deploy.on ? deploy.k : state.k)], split = state.split, both = false, gain = 1;
   if (deploy.on) {
     // The ground is on whichever version is live. The sunlight is on whichever version it left with.
-    const here = universes[deploy.live() ? 1 : 0], [a, b] = deploy.suns(), { goldEdge, wavelength, headlights, carStarts, battery } = here;
-    universes = universes.map((u, i) => ({ ...u, goldEdge, wavelength, headlights, carStarts, battery, starsFade: 0, suns: [a, b][i] }));
+    const here = universes[deploy.live() ? 1 : 0], [a, b] = deploy.suns(), { goldEdge, wavelength, headlights, carStarts, battery, phone } = here;
+    universes = universes.map((u, i) => ({ ...u, goldEdge, wavelength, headlights, carStarts, battery, phone, starsFade: 0, suns: [a, b][i] }));
     both = a > 0 && b > 0; split = a ? 1 : b ? 0 : deploy.live() ? 0 : 1;
     // Eyes take a moment, which is most of the drama.
     const bright = Math.log(universes.reduce((x, u) => x + (u.suns ? daylight(u, sun, moon) : 0), 0) || daylight(universes[0], sun, moon));
@@ -288,7 +288,7 @@ function render() {
   const clocks = state.clocks.map((t) => t + 5), flicks = state.flicks.map(([a, b, on]) => [a + 5, b + 5, on]);
   scene.draw({
     go, squint: Slow.squint(go, forward), clocks, flicks, bangs, dark, riding: bike.on ? bike.s : undefined, still: query.has('still'),
-    w, h, eye, forward, fov: c.fov * wide() * DEG, near: c.near, sun, moon, sphere: sphereAt(state.hour), split, both, gain, time: state.t + 5, universes, bubbles: bubbles(state.t + 40),
+    w, h, eye, forward, fov: c.fov * wide() * DEG, near: c.near, sun, moon, sphere: sphereAt(state.hour), split, both, gain, time: state.t + 5, hour: state.hour, universes, bubbles: bubbles(state.t + 40),
     ...(close ? { focus: eye.map((x, i) => x + forward[i] * 0.35), reach: 1.3 } : {}), cloud: 0.35 + 0.65 * smooth(-6, 14, Math.asin(sun[1]) / DEG),
     props: props(universes, { time: state.t, dark, parts: scene.parts, clocks, eye, flicks }),
   });

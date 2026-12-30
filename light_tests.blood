@@ -172,3 +172,54 @@ test "every photon is still accounted for" {
     }
     assert close(sum, (1.0 + v * v / 3.0) / (1.0 - v * v), 1.0e-6)
 }
+
+/// Kilometres above the sea, according to a phone.
+priv fn told(c: f64, hour: f64) -> f64 { if fix(c, hour) is .Some(f) { f.altitude / 1000.0 } else { std.f64.NAN } }
+
+test "a phone knows where it is, all day" {
+    for hour: u64 in 4..29 {
+        let .Some(f) = fix(speed_of_light(upstream()), hour.to_f64()) else { assert false; return }
+        assert (f.altitude - 61.0).abs() < 0.001
+        assert f.aside < 0.001
+        assert f.within < 12.0
+    }
+}
+
+test "a phone in Blood thinks it is underground" {
+    // The satellites move, so how far underground depends on when you ask. Never by less than 2,000 km.
+    for hour: u64 in 4..29 {
+        let at = told(speed_of_light(rewrite()), hour.to_f64())
+        assert at < -2000.0
+        assert at > -3000.0
+    }
+    // The same evening, worked out separately in Python from the almanac, with a lumpier Earth.
+    assert (told(speed_of_light(rewrite()), 17.0) + 2583.0).abs() < 3.0
+}
+
+test "faster is lower, and there is a bottom" (seed: u64, mut random: std.Tape) {
+    let c = speed_of_light(upstream())
+    let hour = 4.0 + random.pick(2400).to_f64() / 100.0
+    let k = 0.3 + random.pick(570).to_f64() / 100.0
+    assert told((k + 0.01) * c, hour) < told(k * c, hour)
+    // Infinitely fast light makes every satellite equally far away, which only happens in the middle of the Earth.
+    let .Some(f) = fix(1.0e6 * c, hour) else { assert false; return }
+    assert f.altitude > -6368000.0
+    assert f.altitude < -5000000.0
+}
+
+test "below a fifth of the speed of light there is nowhere left to be" {
+    let c = speed_of_light(upstream())
+    for hour: u64 in 4..29 {
+        assert told(0.3 * c, hour.to_f64()) < 20200.0
+        assert fix(0.12 * c, hour.to_f64()).is_none()
+        assert fix(60.0, hour.to_f64()).is_none()
+    }
+}
+
+test "GPS takes four days at 60 metres a second" {
+    let c = speed_of_light(upstream())
+    assert close(signal(c, 17.0), 0.0677, 0.01)
+    assert close(signal(60.0, 17.0) / 86400.0, 3.9, 0.01)
+    assert stale(60.0, 17.0)
+    assert !stale(0.001 * c, 17.0)
+}

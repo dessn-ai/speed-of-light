@@ -1,6 +1,7 @@
 // What broke, at whichever speed you picked. The numbers come from the Blood in light.wasm.
 import { CRANE, DUSK, speed, reading } from './slow.js';
 import { LAMP } from './beam.js';
+import { metres, lasts } from './phone.js';
 
 // When the light is good.
 export const HOUR = 10.4;
@@ -121,6 +122,19 @@ export const issues = [
     label: 'Beam sweeps past at', numbers: ({ before, after }) => [before, after].map((u) => { const r = SWEEP / u.c; return `${r < 0.001 ? r.toFixed(6) : r < 10 ? r.toFixed(2) : Math.round(r)}\u00a0c`; }),
     why: ({ after }) => `A kilometre out, the beam goes by at ${Math.round(SWEEP)} metres a second. ${SWEEP > after.c ? 'That’s faster than its own light. It’s allowed, because nothing is moving sideways. It’s different light each time.' : 'Slow light down and the beam will overtake it, which turns out to be allowed.'}`,
     status: ({ after }) => SWEEP > after.c ? 'Loophole' : 'For now',
+  },
+  {
+    id: 'phone', late: true, camera: { x: -0.315, y: 60.86, z: -2.785, target: [-0.375, 60.785, -3.25], fov: 23, near: 0.03, wide: 1.5, limit: [34, 16] }, hour: 16.9, anchor: [0.64, 0.57],
+    title: ({ after, hour = 16.9 }) => { const p = after.phone(hour); return p.stale ? 'The satellites are out of date' : p.lost ? 'The phone can’t find you' : p.altitude < 0 ? 'The phone thinks you’re underground' : 'The phone thinks you’re in space'; },
+    label: ({ after, hour }) => { const p = after.phone(hour); return p.stale ? 'Signal takes' : p.lost ? 'Nearest satellite' : 'Altitude by satellite'; },
+    numbers: ({ before, after, hour }) => { const p = after.phone(hour); return [before, after].map((u) => u.phone(hour)).map((q) => p.stale ? lasts(q.signal) : metres(p.lost ? q.nearest : q.altitude)); },
+    why: ({ after, hour }) => {
+      const p = after.phone(hour), how = 'It times each satellite’s signal and multiplies by the speed of light, which somebody typed in.';
+      if (p.stale) return `Each satellite says where it is, and the phone believes it for four hours. This is from ${lasts(p.signal)} ago.`;
+      if (p.lost) return `${how} There’s nowhere that’s that far from all of them.`;
+      return p.altitude < 0 ? `${how} A better phone would have noticed that the satellites don’t agree. The dot’s only right because nobody has moved the phone.` : `${how} Some receivers stop working above 18\u00a0km, in case they’re on a missile. This one hasn’t heard about that.`;
+    },
+    status: ({ after, hour = 16.9 }) => { const p = after.phone(hour); return p.stale ? 'Expired in transit' : p.lost ? 'Still looking' : `Accurate to ${metres(p.within)}`; },
   },
   {
     id: 'rainbow', camera: { yaw: 14, pitch: 7.5, fov: 58 }, hour: 8.1,

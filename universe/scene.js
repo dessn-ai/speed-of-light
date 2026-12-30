@@ -3,12 +3,13 @@ import { makeSky } from './sky.js';
 import * as S from './shaders.js';
 import * as Land from './land.js';
 import { random } from './noise.js';
-import { CAR, WALL } from './props.js';
+import { CAR, WALL, SPOTS } from './props.js';
 import { smooth, mix, clamp } from './gl.js';
 import { BEAM_FRAG, BEAM_OVER, lamps, onDuty, glowing } from './beam.js';
 import { SEEN, aberrate } from './relativity.js';
 import { verges } from './slow.js';
 import * as F from './firework.js';
+import { makePhone } from './phone.js';
 
 
 // Roughly how bright it is, so sixteen bits can hold both noon and midnight.
@@ -75,6 +76,7 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
   const pShadow = P(S.SURFACE_VERT, S.SHADOW_FRAG), pGrass = P(S.GRASS_VERT, S.GRASS_FRAG);
   const pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(S.SKY_VERT, S.SKY_FRAG);
   const pDown = P(G.FULLSCREEN, S.BLOOM_DOWN), pUp = P(G.FULLSCREEN, S.BLOOM_UP), pFinish = P(S.FINISH_VERT, S.FINISH_FRAG);
+  const phone = makePhone(gl, P, base);
   // Programs only needed later (dusk, deploy, bubbles, night/fast stars) compile on demand.
   const getBubble = lazy(() => P(S.BUBBLE_VERT, S.BUBBLE_FRAG));
   const getStars = lazy(() => P(S.STARS_VERT, S.STARS_FRAG));
@@ -235,13 +237,14 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
       const r = Math.hypot(...max.map((a, i) => a - min[i])) / 2, d = Math.hypot(...at); if (d < r * 1.5) return true;
       return r / d > s.fov / s.h && Math.acos(clamp(G.dot(aberrate(at.map((x) => x / d), v), ahead), -1, 1)) < corner + Math.asin(r / d) * 3;
     };
+    const screen = phone.uniforms(s.universes, s.hour ?? 12, s.dark, 0.148 / Math.hypot(...G.sub(s.eye, SPOTS.phone)) * s.h / (2 * Math.tan(s.fov / 2)));
     const picture = () => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f); gl.viewport(0, 0, s.w, s.h); gl.clear(gl.DEPTH_BUFFER_BIT);
     if (s.go) gl.enable(gl.SCISSOR_TEST);
     for (const [from, to, uGo] of passes) {
     gl.scissor(from, 0, to - from, s.h); gl.depthRange(0, 0.5);
-    const world = { ...common, uSplit, uGo, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
-    for (const [program, wanted] of [[pStone, (p) => p.part === 'wall'], [pSurface, (p) => p.part !== 'wall' && p.only === undefined], [pSometimes, (p) => p.only !== undefined]]) { program.use().set(world); for (const p of things) if (!p.glass && wanted(p) && inView(p, uGo)) drawPart(program, p); }
+    const world = { ...common, ...screen, uSplit, uGo, uView: view, uShadow, uShadowView: shadowView, uModel: IDENTITY, uOwnAO: 0, uOnly: -1, uLit: 0, uParked: [CAR.at[0], CAR.at[2], Math.cos(CAR.turn), Math.sin(CAR.turn)] };
+    for (const [program, wanted] of [[pStone, (p) => p.part === 'wall'], [phone.program, (p) => p.part === 'phone_screen'], [pSurface, (p) => p.part !== 'wall' && p.part !== 'phone_screen' && p.only === undefined], [pSometimes, (p) => p.only !== undefined]]) { program.use().set(world); for (const p of things) if (!p.glass && wanted(p) && inView(p, uGo)) drawPart(program, p); }
     pNear.use().set(world); gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(grass.vao); pGrass.use().set({ ...world, uSplitNdc: uSplit / s.w * 2 - 1 }); if (overlook < 130) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, grass.count);
