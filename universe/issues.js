@@ -1,5 +1,6 @@
 // What broke, at whichever speed you picked. The numbers come from the Blood in light.wasm.
 import { CRANE, DUSK, speed, reading } from './slow.js';
+import { LAMP } from './beam.js';
 
 // When the light is good.
 export const HOUR = 10.4;
@@ -27,6 +28,7 @@ const air = (light, u) => light.c * u.wavelength;
 export const NORMAL = { status: 'Cannot reproduce', why: 'Everything looks normal at this speed. Which version are you on?' };
 export const MOCKED = { status: 'Passes, with mocks', why: 'At this speed the air would be soup, and nobody knows what the atoms would do. We mocked both. With the mocks in, this one passes.' };
 
+// `late` ones are about light taking its time, which is never mocked.
 // Every issue: a title, a pair of numbers with a label, a reason and a status. `fast` is whether light sped up.
 export const issues = [
   {
@@ -37,11 +39,25 @@ export const issues = [
     status: 'Out of scope',
   },
   {
+    id: 'sky', camera: { yaw: 6, pitch: 9, fov: 56 }, hour: 14.2,
+    title: ({ fast, after }) => after.sky < 0.3 ? 'The sky is missing' : fast ? 'The sky is fading' : 'There’s too much sky',
+    label: 'Sky', numbers: ({ before, after }) => [x(before.sky), x(after.sky)],
+    why: ({ name }) => `A blue sky is sunlight scattered by air, and scattering goes as 1/c⁴. ${name === 'Blood' ? 'We took out one π and lost two.' : 'It adds up quickly, in both directions.'}`,
+    status: 'Working as intended',
+  },
+  {
     id: 'butterfly', camera: { x: -1.47, y: 61.02, z: -2.98, target: [-1.5, 60.755, -3.23], fov: 24, near: 0.03, limit: [40, 20] }, hour: 13.1, anchor: [0.62, 0.46],
     title: ({ after }) => { const h = hue(460 / after.wavelength); return `The butterfly is ${h === 'ultraviolet' || h === 'infrared' ? 'brown' : h === 'blue' ? 'a slightly different blue' : h}`; },
     label: 'Wings reflect', numbers: ({ after }) => ['Blue', capital(hue(460 / after.wavelength))],
     why: () => 'There’s no blue pigment in a morpho. Its wings are covered in tiny ridges, spaced to reflect blue light. The light changed size. The ridges didn’t.',
     status: 'By design, not ours',
+  },
+  {
+    id: 'lighthouse', late: true, camera: { ...CRANE, aim: LAMP, wide: 0.86 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
+    title: 'The lighthouse beam is bent',
+    label: 'Beam turns by', numbers: ({ light, before, after }) => [bend(light, before.c), bend(light, after.c)],
+    why: ({ k, after }) => after.c > 1e6 ? 'The lamp has turned a little by the time its light gets anywhere. It always has. You’d need slower light to notice.' : `The lamp turns like it always did. At ${speed(k)} its light is still on the way out, so you’re looking at where it was pointing when it left.`,
+    status: 'Always was',
   },
   {
     id: 'gold', camera: { x: -0.735, y: 60.93, z: -3.02, target: [-0.74, 60.774, -3.24], fov: 17, near: 0.03, limit: [40, 16] }, hour: 13.6, anchor: [0.62, 0.47],
@@ -51,32 +67,17 @@ export const issues = [
     status: ({ after }) => after.goldEdge > 2.3 && after.goldEdge < 2.55 ? 'Monitoring' : 'Refund requested',
   },
   {
-    id: 'mercury', camera: { x: -2.0, y: 60.9, z: -2.95, target: [-2.02, 60.866, -3.38], fov: 34, near: 0.03, limit: [30, 14] }, hour: 13.0, anchor: [0.625, 0.45],
-    title: ({ after }) => after.mercuryMelts > 20 ? 'The thermometer is stuck' : after.mercuryMelts < -273 ? 'The mercury won’t freeze' : 'The thermometer is fine for now',
-    label: 'Mercury melts at', numbers: ({ before, after }) => [degrees(before.mercuryMelts), degrees(after.mercuryMelts)],
-    why: ({ after }) => after.mercuryMelts > 20 ? 'Mercury is only liquid at room temperature because of relativity. It’s 20\u00a0°C out here, so this is now a small metal rod, and the temperature is 20\u00a0°C until further notice.' : after.mercuryMelts < -273 ? 'Mercury is only liquid at room temperature because of relativity. There’s so much of it now that we can’t find a temperature where it stops.' : 'Mercury is only liquid at room temperature because of relativity. At this speed there’s still enough of it to go round.',
-    status: ({ after }) => after.mercuryMelts > 20 ? 'Warm it up and try again' : 'Monitoring',
-  },
-  {
-    id: 'bubble', camera: { x: -1.03, y: 60.95, z: -2.98, target: [-1.048, 60.8845, -3.372], fov: 17, near: 0.03, limit: [40, 18] }, hour: 14.4, anchor: [0.62, 0.44],
-    title: ({ fast }) => fast ? 'The bubbles are running out of colours' : 'The bubbles have too many colours',
-    label: 'Waves, there and back', numbers: ({ before, after }) => [before, after].map((u) => `${(2 * 1.33 * 500 / 550 / u.wavelength).toFixed(1)}`),
-    why: ({ fast }) => `The colours in a bubble come from how many waves of light fit across its skin and back. The soap is the same. The waves got ${fast ? 'longer, so fewer fit' : 'shorter, so more fit'}.`,
-    status: 'Self-resolving',
-  },
-  {
-    id: 'radio', camera: { x: -2.62, y: 60.88, z: -2.86, target: [-2.61, 60.80, -3.36], fov: 30, near: 0.03, limit: [34, 14] }, hour: 13.4, anchor: [0.62, 0.46],
-    title: ({ after }) => after.wavelength > 1.7 || after.wavelength < 0.53 ? 'The radio is off the end of the dial' : 'The radio is playing something else',
-    label: 'Aerial tuned to', numbers: ({ before, after }) => [before, after].map((u) => `${Math.round(1000 * u.wavelength).toLocaleString('en-US')}\u00a0kHz`),
-    why: ({ after }) => `Nobody touched the dial. The coil behind it got ${after.wavelength > 1 ? 'weaker' : 'stronger'}, so the same spot tunes in somewhere else. ${after.wavelength > 1.7 ? 'This dial stops at 1,700.' : after.wavelength < 0.53 ? 'This dial starts at 530.' : 'It might be better.'}`,
-    status: 'Turn it off and on again',
-  },
-  {
-    id: 'sky', camera: { yaw: 6, pitch: 9, fov: 56 }, hour: 14.2,
-    title: ({ fast, after }) => after.sky < 0.3 ? 'The sky is missing' : fast ? 'The sky is fading' : 'There’s too much sky',
-    label: 'Sky', numbers: ({ before, after }) => [x(before.sky), x(after.sky)],
-    why: ({ name }) => `A blue sky is sunlight scattered by air, and scattering goes as 1/c⁴. ${name === 'Blood' ? 'We took out one π and lost two.' : 'It adds up quickly, in both directions.'}`,
-    status: 'Working as intended',
+    id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.36, k: (light) => 9 / light.c, ride: 70,
+    title: ({ ride }) => ride.arrived ? 'The clocks disagree' : ride.on && ride.effort < 1 ? 'The lighthouse is back to its usual size' : 'The lighthouse looks smaller',
+    label: ({ ride }) => ride.arrived ? 'Your watch' : 'Speed limit reached', other: ({ ride }) => ride.arrived ? 'Clocks along the road' : null,
+    numbers: ({ light, before, after, ride }) => ride.arrived ? reading(ride) : [cycling(light, before.c, ride.effort), cycling(light, after.c, ride.effort)],
+    why: ({ light, after, ride }) => {
+      const v = light.cycling(ride.effort, after.c), D = (1 + v) / Math.sqrt(1 - v * v);
+      if (ride.arrived) return 'They timed the same trip. Yours was shorter, because you were on the bicycle.';
+      if (ride.effort < 1) return 'It only looked smaller because you were cycling towards it.';
+      return `It looks smaller because you’re cycling towards it. Stop, and it gets bigger. ${D > 1.75 ? 'The light straight ahead of you set out as infrared, and grass reflects a lot of that.' : D > 1.1 ? 'Everything ahead of you is bluer than it should be, too.' : 'At this speed you’d need a better bicycle to notice.'}`;
+    },
+    status: ({ ride }) => ride.arrived ? 'Both correct' : ride.on && ride.effort < 1 ? 'Resolved' : 'Slow down',
   },
   {
     id: 'sunset', camera: { yaw: -4, pitch: 1.5, fov: 40 }, hour: 17.44, split: 0.42,
@@ -86,11 +87,32 @@ export const issues = [
     status: ({ fast, after }) => !fast ? 'Closed early' : after.glow > 0.12 ? 'Do not look at it' : 'Bring a torch',
   },
   {
-    id: 'sun', camera: { yaw: -34, pitch: 14, fov: 50 }, hour: 15.9,
-    title: ({ fast, after }) => `The Sun is ${pi(fast ? 1 / after.glow : after.glow)} times ${fast ? 'dimmer' : 'brighter'}`,
-    label: 'Sun', numbers: ({ before, after }) => [x(before.glow), x(after.glow)],
-    why: ({ fast }) => `Hot things glow ${fast ? 'less' : 'more'} when light is ${fast ? 'faster' : 'slower'}. Your eyes adjust, so you might not notice. The Earth gives off ${fast ? 'less' : 'more'} heat by the same factor. Ignore the weather and it breaks even.`,
-    status: ({ fast }) => fast ? 'Closed. Nobody reported it' : 'Reported by plants',
+    id: 'bubble', camera: { x: -1.03, y: 60.95, z: -2.98, target: [-1.048, 60.8845, -3.372], fov: 17, near: 0.03, limit: [40, 18] }, hour: 14.4, anchor: [0.62, 0.44],
+    title: ({ fast }) => fast ? 'The bubbles are running out of colours' : 'The bubbles have too many colours',
+    label: 'Waves, there and back', numbers: ({ before, after }) => [before, after].map((u) => `${(2 * 1.33 * 500 / 550 / u.wavelength).toFixed(1)}`),
+    why: ({ fast }) => fast ? 'The soap is the same. The light got too big for it.' : 'The soap is the same. The light got smaller, so more of it fits.',
+    status: 'Self-resolving',
+  },
+  {
+    id: 'mercury', camera: { x: -2.0, y: 60.9, z: -2.95, target: [-2.02, 60.866, -3.38], fov: 34, near: 0.03, limit: [30, 14] }, hour: 13.0, anchor: [0.625, 0.45],
+    title: ({ after }) => after.mercuryMelts > 20 ? 'The thermometer is stuck' : after.mercuryMelts < -273 ? 'The mercury won’t freeze' : 'The thermometer is fine for now',
+    label: 'Mercury melts at', numbers: ({ before, after }) => [degrees(before.mercuryMelts), degrees(after.mercuryMelts)],
+    why: ({ after }) => after.mercuryMelts > 20 ? 'Mercury is only liquid at room temperature because of relativity. It’s 20\u00a0°C out here, so this is now a small metal rod, and the temperature is 20\u00a0°C until further notice.' : after.mercuryMelts < -273 ? 'Mercury is only liquid at room temperature because of relativity. There’s so much of it now that we can’t find a temperature where it stops.' : 'Mercury is only liquid at room temperature because of relativity. At this speed there’s still enough of it to go round.',
+    status: ({ after }) => after.mercuryMelts > 20 ? 'Warm it up and try again' : 'Monitoring',
+  },
+  {
+    id: 'radio', camera: { x: -2.62, y: 60.88, z: -2.86, target: [-2.61, 60.80, -3.36], fov: 30, near: 0.03, limit: [34, 14] }, hour: 13.4, anchor: [0.62, 0.46],
+    title: ({ after }) => after.wavelength > 1.7 || after.wavelength < 0.53 ? 'The radio is off the end of the dial' : 'The radio is playing something else',
+    label: 'Aerial tuned to', numbers: ({ before, after }) => [before, after].map((u) => `${Math.round(1000 * u.wavelength).toLocaleString('en-US')}\u00a0kHz`),
+    why: ({ after }) => `Nobody touched the dial. The coil behind it got ${after.wavelength > 1 ? 'weaker' : 'stronger'}, so the same spot tunes in somewhere else. ${after.wavelength > 1.7 ? 'This dial stops at 1,700.' : after.wavelength < 0.53 ? 'This dial starts at 530.' : 'It might be better.'}`,
+    status: 'Turn it off and on again',
+  },
+  {
+    id: 'loophole', late: true, camera: { ...CRANE, pitch: CRANE.pitch + 3, fov: 50, aim: LAMP }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
+    title: ({ after }) => SWEEP > after.c ? 'Something is faster than light' : 'Nothing is faster than light',
+    label: 'Beam sweeps past at', numbers: ({ before, after }) => [before, after].map((u) => { const r = SWEEP / u.c; return `${r < 0.001 ? r.toFixed(6) : r < 10 ? r.toFixed(2) : Math.round(r)}\u00a0c`; }),
+    why: ({ after }) => `A kilometre out, the beam goes by at ${Math.round(SWEEP)} metres a second. ${SWEEP > after.c ? 'That’s faster than its own light. It’s allowed, because nothing is moving sideways. It’s different light each time.' : 'Slow light down and the beam will overtake it, which turns out to be allowed.'}`,
+    status: ({ after }) => SWEEP > after.c ? 'Loophole' : 'For now',
   },
   {
     id: 'rainbow', camera: { yaw: 14, pitch: 7.5, fov: 58 }, hour: 8.1,
@@ -100,13 +122,6 @@ export const issues = [
     status: 'No action needed',
   },
   {
-    id: 'infrared', camera: { yaw: 14, pitch: -4, fov: 38 }, hour: 14.6,
-    title: ({ after }) => 400 * after.wavelength > 700 ? 'Everything visible is infrared' : `Green light is technically ${hue(550 * after.wavelength) === 'green' ? 'still green' : hue(550 * after.wavelength)}`,
-    label: 'Green light', numbers: ({ before, after }) => [before, after].map((u) => `${Math.round(550 * u.wavelength)}\u00a0nm`),
-    why: () => 'That’s its wavelength now. It still looks green. Your eyes are made of atoms, atoms only care about energy, and the energy didn’t change.',
-    status: 'Works on my retina',
-  },
-  {
     id: 'mountains', camera: { yaw: 21, pitch: 0.5, fov: 22 }, hour: 15.2,
     title: ({ fast, after }) => fast ? 'The mountains moved closer' : after.clearFor < 9000 ? 'The mountains are missing' : 'The mountains moved away',
     label: 'Air is clear for', numbers: ({ before, after }) => [km(before.clearFor), km(after.clearFor)],
@@ -114,38 +129,24 @@ export const issues = [
     status: 'Checked with a tape measure',
   },
   {
+    id: 'sun', camera: { yaw: -34, pitch: 14, fov: 50 }, hour: 15.9,
+    title: ({ fast, after }) => `The Sun is ${pi(fast ? 1 / after.glow : after.glow)} times ${fast ? 'dimmer' : 'brighter'}`,
+    label: 'Sun', numbers: ({ before, after }) => [x(before.glow), x(after.glow)],
+    why: ({ fast }) => `Hot things glow ${fast ? 'less' : 'more'} when light is ${fast ? 'faster' : 'slower'}. Your eyes adjust, so you might not notice. The Earth gives off ${fast ? 'less' : 'more'} heat by the same factor. Ignore the weather and it breaks even.`,
+    status: ({ fast }) => fast ? 'Closed. Nobody reported it' : 'Reported by plants',
+  },
+  {
+    id: 'infrared', camera: { yaw: 14, pitch: -4, fov: 38 }, hour: 14.6,
+    title: ({ after }) => 400 * after.wavelength > 700 ? 'Everything visible is infrared' : `Green light is technically ${hue(550 * after.wavelength) === 'green' ? 'still green' : hue(550 * after.wavelength)}`,
+    label: 'Green light', numbers: ({ before, after }) => [before, after].map((u) => `${Math.round(550 * u.wavelength)}\u00a0nm`),
+    why: () => 'That’s its wavelength now. It still looks green. Your eyes are made of atoms, atoms only care about energy, and the energy didn’t change.',
+    status: 'Works on my retina',
+  },
+  {
     id: 'stars', camera: { yaw: 4, pitch: 24, fov: 62 }, hour: 24.6,
-    title: ({ fast }) => fast ? 'Some of the stars are missing' : 'The stars are brighter, somewhere',
+    title: ({ fast, after }) => fast ? `${after.starsFade > 0.75 ? 'Most' : 'Some'} of the stars are missing` : 'The stars are brighter, somewhere',
     label: 'Stars out', numbers: ({ before, after, scene }) => [stars(scene, before), stars(scene, after)],
-    why: ({ fast }) => fast ? 'Every star is fainter, like the Sun. In exchange, the daytime sky hides them less. On a very clear noon you might find Sirius, if you knew where to look.' : 'Every star is brighter, like the Sun. There’s also a lot more air in the way.',
-    status: ({ fast }) => fast ? 'Needs design input' : 'Blocked by air',
-  },
-  // The two below are about light being late, which is never mocked.
-  {
-    id: 'lighthouse', late: true, camera: CRANE, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
-    title: 'The lighthouse beam is bent',
-    label: 'Beam turns by', numbers: ({ light, before, after }) => [bend(light, before.c), bend(light, after.c)],
-    why: ({ k, after }) => after.c > 1e6 ? 'The lamp has turned a little by the time its light gets anywhere. It always has. You’d need slower light to notice.' : `The lamp turns like it always did. At ${speed(k)} its light is still on the way out, so you’re looking at where it was pointing when it left.`,
-    status: 'Always was',
-  },
-  {
-    id: 'loophole', late: true, camera: { ...CRANE, pitch: CRANE.pitch + 3, fov: 50 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
-    title: ({ after }) => SWEEP > after.c ? 'Something is faster than light' : 'Nothing is faster than light',
-    label: 'Beam sweeps past at', numbers: ({ before, after }) => [before, after].map((u) => { const r = SWEEP / u.c; return `${r < 0.001 ? r.toFixed(6) : r < 10 ? r.toFixed(2) : Math.round(r)}\u00a0c`; }),
-    why: ({ after }) => `A kilometre out, the beam goes by at ${Math.round(SWEEP)} metres a second. ${SWEEP > after.c ? 'That’s faster than its own light. It’s allowed, because nothing is moving sideways. It’s different light each time.' : 'Slow light down and the beam will overtake it, which turns out to be allowed.'}`,
-    status: ({ after }) => SWEEP > after.c ? 'Loophole' : 'For now',
-  },
-  {
-    id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.36, k: (light) => 9 / light.c, ride: 70,
-    title: ({ ride }) => ride.arrived ? 'The clocks disagree' : ride.effort < 1 ? 'The lighthouse is back to its usual size' : 'The lighthouse looks smaller',
-    label: ({ ride }) => ride.arrived ? 'Your watch' : 'Speed limit reached', other: ({ ride }) => ride.arrived ? 'Clocks along the road' : null,
-    numbers: ({ light, before, after, ride }) => ride.arrived ? reading(ride) : [cycling(light, before.c, ride.effort), cycling(light, after.c, ride.effort)],
-    why: ({ light, after, ride }) => {
-      const v = light.cycling(ride.effort, after.c), D = (1 + v) / Math.sqrt(1 - v * v);
-      if (ride.arrived) return 'They timed the same trip. Yours was shorter, because you were on the bicycle.';
-      if (ride.effort < 1) return 'It only looked smaller because you were cycling towards it.';
-      return `It looks smaller because you’re cycling towards it. Stop, and it gets bigger. ${D > 1.75 ? 'The light straight ahead of you set out as infrared, and grass reflects a lot of that.' : D > 1.1 ? 'Everything ahead of you is bluer than it should be, too.' : 'At this speed you’d need a better bicycle to notice.'}`;
-    },
-    status: ({ ride }) => ride.arrived ? 'Both correct' : ride.effort < 1 ? 'Resolved' : 'Slow down',
+    why: ({ fast }) => fast ? 'They’re all still there. You just can’t see them from here.' : 'Every star is brighter, like the Sun. There’s also a lot more air in the way.',
+    status: ({ fast }) => fast ? 'Can’t reproduce during the day' : 'Blocked by air',
   },
 ];

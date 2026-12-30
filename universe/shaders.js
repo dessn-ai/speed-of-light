@@ -415,8 +415,8 @@ void main() {
   vec3 T = arriving(d, vec3(1), 60.0, u); float ext = -2.5 * log(max(T.g, 1e-6)) / 2.302585;
   float seen = limit - mag - ext + (uGo == vec3(0) ? 0.0 : 5.0 * log(doppler(d)) / 2.302585);
   vec3 tint = mix(vec3(0.62, 0.76, 1.0), mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.72, 0.45), ramp(0.5, 1.7, bv)), ramp(-0.2, 0.6, bv));
-  float night, e = eye(u, night), power = d.y < -0.004 || seen <= 0.0 ? 0.0 : (pow(2.0, min(seen, 9.0) * 0.80) * 0.055 + 0.03) / e;
-  float size = clamp(1.3 + seen * 0.40, 1.5, 5.0) * uPixel;
+  float night, e = eye(u, night), power = d.y < -0.004 || seen <= 0.0 ? 0.0 : (pow(2.0, min(seen, 9.0) * 0.80) * 0.10 + 0.06) / e;
+  float size = clamp(1.7 + seen * 0.52, 2.0, 7.0) * uPixel;
   vSoft = size; vColour = power > 0.0 ? shifted(vec4(tint, 1.0), d) / max(shifted(vec4(1), d).g, 1e-6) * power : vec3(0);
   gl_Position = power > 0.0 ? vec4(q.xy, q.w * 0.999999, q.w) : vec4(2, 2, 2, 1); gl_PointSize = size + 1.0;
 }`;

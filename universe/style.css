@@ -55,7 +55,10 @@ header > *:hover { text-decoration: underline; text-underline-offset: 4px; text-
 #note dt { color: var(--soft); font-size: 13px; }
 #note dd { grid-row: 2; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
 #note p { color: rgb(255 255 255 / .9); text-wrap: pretty; }
-#note small { display: block; margin-top: 10px; color: var(--soft); font-size: 13px; }
+#note footer { position: static; display: flex; justify-content: space-between; gap: 14px; align-items: baseline; padding: 0; margin-top: 12px; background: none; pointer-events: auto; }
+#note small { color: var(--soft); font-size: 13px; }
+#assign { color: var(--soft); font-size: 13px; font-weight: 600; white-space: nowrap; }
+#assign:hover { color: #fff; }
 
 footer { z-index: 2; position: fixed; left: 0; right: 0; bottom: 0; padding: 72px 24px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(6 10 18 / .62)); pointer-events: none; }
 #caption { text-align: center; margin-bottom: 14px; text-shadow: 0 1px 10px rgb(0 0 0 / .4); text-wrap: balance; }
@@ -107,10 +110,14 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   #deploy { margin-right: 18px; }
   #rollout { padding: 16px 16px 14px; }
   .grip { top: 46%; } .slow:not(.riding) .grip, body:has(#note:not([hidden])) .grip { top: 30%; } /* and out from under the note */
+  .slow:not(.riding):has(#note:not([hidden])) .grip { top: 16%; }
   .ticks [data-name=Car], .ticks [data-name=Orbit] { display: none; }
   .hands { gap: 8px; } .slow:has(#off:not([hidden])) .hands i { display: none; }
   #caption { margin-bottom: 10px; }
-  #note { left: 12px; right: 12px; width: auto; bottom: 208px; padding: 14px 16px; }
+  #note { left: 12px; right: 12px; width: auto; bottom: 128px; padding: 14px 16px; }
+  .slow #note { bottom: 176px; }
+  body:has(#note:not([hidden])) .time { display: none; } /* the note has already said when it is */
+  #assign { padding: 8px 0; margin: -8px 0; }
   #note dd { font-size: 20px; }
   #deploy i { display: none; }
 }

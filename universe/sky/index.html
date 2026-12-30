@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en" data-issue="sky">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<title>The sky is missing</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="This issue has been assigned to you. Status: working as intended.">
+<meta property="og:title" content="The sky is missing">
+<meta property="og:description" content="This issue has been assigned to you. Status: working as intended.">
+<meta property="og:image" content="https://dessn-ai.github.io/speed-of-light/sky/card.jpg">
+<meta property="og:url" content="https://dessn-ai.github.io/speed-of-light/sky/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2a14 14 0 0 0 0 28z' fill='%236ea8e0'/%3E%3Cpath d='M16 2a14 14 0 0 1 0 28z' fill='%230b1433'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="scene.js">
+<link rel="preload" href="light.wasm" as="fetch" crossorigin>
+</head>
+<body>
+<canvas id="view" aria-label="A coastal overlook, seen in two universes at once"></canvas>
+
+<p id="loading">Loading the universe. It’s 2 MB.</p>
+<div id="tip" hidden></div>
+
+<div id="seam" role="slider" tabindex="0" aria-label="Divider between the two universes" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+  <div class="side before"><b id="nameA">c</b><span id="speedA"></span></div>
+  <div class="side after"><b id="nameB">Blood</b><span id="speedB"></span></div>
+  <i class="grip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i>
+</div>
+
+<header>
+  <a class="repo" href="https://github.com/dessn-ai/speed-of-light">speed-of-light</a>
+  <button id="deploy">Deploy<i> to everyone</i></button>
+  <button id="issues" aria-expanded="false" aria-controls="list"><span id="count">0</span> known issues</button>
+</header>
+
+<aside id="list" hidden>
+  <ol></ol>
+</aside>
+
+<section id="note" hidden aria-live="polite">
+  <button class="back" aria-label="Back to the overlook">Back</button>
+  <h2></h2>
+  <dl><dt></dt><dd></dd><dt></dt><dd></dd></dl>
+  <p></p>
+  <footer><small></small><button id="assign">Assign to a friend</button></footer>
+</section>
+
+<section id="rollout" hidden>
+  <div class="now"><b id="suns"></b><span id="elapsed"></span></div>
+  <p id="event" aria-live="polite"></p>
+  <svg id="chart" viewBox="0 0 600 58" preserveAspectRatio="none" role="img" aria-label="Sunlight reaching you, minute by minute">
+    <path id="oldlight" fill="#fff" fill-opacity=".85"/><path id="newlight" fill="#7fb0ff"/>
+    <path d="M0 41.5h600" stroke="#fff" stroke-opacity=".3" vector-effect="non-scaling-stroke"/>
+    <g id="mark"><path d="M0 0v42" stroke="#ff8f7a" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></g>
+    <g id="head"><path d="M0 0v42" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/></g>
+  </svg>
+  <div class="scale" id="minutes" aria-hidden="true"><span style="left:0">0</span><span style="left:25%">5</span><span style="left:50%">10</span><span style="left:75%">15</span><span style="right:0">20 min</span></div>
+  <div class="act"><button id="rollback">Roll back</button><button id="leave">Close</button></div>
+</section>
+
+<footer>
+  <p id="caption"></p>
+  <div class="hands"><button id="headlights" aria-pressed="true">Headlights</button><button id="cycle"><span>Cycle</span><i> to the lighthouse</i></button><button id="off" hidden>Get off</button></div>
+  <div class="dials">
+    <label class="dial speed"><span>Speed of light</span><output id="speedOut"></output>
+      <input id="speed" type="range" min="0" max="1000" step="1" aria-label="Speed of light on the right">
+      <span class="ticks" id="ticks" aria-hidden="true"></span>
+    </label>
+    <label class="dial time"><span>Time of day</span><output id="timeOut"></output>
+      <input id="time" type="range" min="4" max="28" step="0.01" aria-label="Time of day">
+    </label>
+  </div>
+</footer>
+<noscript>The universe requires JavaScript. We were surprised too.</noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>

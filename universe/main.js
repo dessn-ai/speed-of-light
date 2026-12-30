@@ -7,14 +7,15 @@ import { issues, HOME, HOUR, NORMAL, MOCKED } from './issues.js';
 import { makeDeploy } from './deploy.js';
 import * as Slow from './slow.js';
 
-const $ = (id) => document.getElementById(id), DEG = Math.PI / 180;
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches, query = new URLSearchParams(location.hash.slice(1));
+const ASSIGN = 'Assign to a friend', $ = (id) => document.getElementById(id), DEG = Math.PI / 180;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches, query = new URLSearchParams(location.hash.slice(1)), BASE = new URL('.', document.baseURI);
+if (document.documentElement.dataset.issue && !query.has('issue')) query.set('issue', document.documentElement.dataset.issue); // someone was sent here
 
 const { toSlider, fromSlider } = Slow;
 const grouped = (x) => Math.round(x).toLocaleString('en-US');
 const times = (k) => `${k < 10 ? k.toFixed(2) : k < 1000 ? k.toFixed(1) : grouped(Number(k.toPrecision(3)))}×`;
 
-let light, scene, gl, deploy, dazzled = null;
+let introduce, light, scene, gl, deploy, dazzled = null;
 const state = { dt: 0, lent: null, k: 1, hour: HOUR, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]] };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const upright = () => innerWidth < innerHeight * 0.8, wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
@@ -22,13 +23,16 @@ const upright = () => innerWidth < innerHeight * 0.8, wide = () => mix(1, 1.32, 
 const overlook = () => ({ ...HOME, yaw: upright() ? 13 : HOME.yaw });
 const home = (k = goal.k ?? state.k) => Slow.between(overlook(), k, upright());
 // Where to stand and look for an issue, so that the thing itself is not behind the note about it.
+const ahead = () => [0, upright() ? state.issue ? -11 : -5 : 0]; // where to look from a bicycle
 function framing(issue) {
-  const { target, wide: wider = 1, limit, ...rest } = issue.camera, cam = { ...HOME, ...rest };
-  if (!target) return upright() ? { ...cam, pitch: cam.pitch - cam.fov * 0.16 } : cam;
-  const anchor = upright() ? [0.5, 0.36] : issue.anchor; if (upright()) cam.fov *= wider;
-  const [dx, dy, dz] = ['x', 'y', 'z'].map((k, i) => target[i] - cam[k]), t = Math.tan(cam.fov * wide() * DEG / 2);
+  const { target: fixed, aim, wide: wider = 1, limit, ...rest } = issue.camera, cam = { ...HOME, ...rest }, tall = upright(), target = fixed ?? (tall ? aim : null);
+  if (tall) cam.fov *= wider;
+  const t = Math.tan(cam.fov * wide() * DEG / 2), top = $('note').getBoundingClientRect().top || innerHeight * 0.55; // on a phone, use whatever the note has left us
+  const anchor = tall ? [0.5, clamp((108 + top) / 2 / innerHeight, 0.18, 0.5)] : issue.anchor ?? [0.5, 0.5], lift = Math.atan((1 - anchor[1] * 2) * t) / DEG;
+  if (!target) return tall ? { ...cam, pitch: cam.pitch - lift } : cam;
+  const [dx, dy, dz] = ['x', 'y', 'z'].map((k, i) => target[i] - cam[k]);
   cam.yaw = (Math.atan2(dx, -dz) - Math.atan((anchor[0] * 2 - 1) * t * innerWidth / innerHeight)) / DEG;
-  cam.pitch = (Math.atan2(dy, Math.hypot(dx, dz)) - Math.atan((1 - anchor[1] * 2) * t)) / DEG;
+  cam.pitch = Math.atan2(dy, Math.hypot(dx, dz)) / DEG - lift;
   return cam;
 }
 const goal = { k: null, hour: null, split: null, camera: null };
@@ -93,7 +97,7 @@ function open(issue) {
   bike.off(); state.aside = false; state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue);
   ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
-  if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.look = [0, 0]; goal.camera = bike.camera(state.look); }
+  if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.look = ahead(); goal.camera = bike.camera(state.look); }
   for (const b of $('list').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.id === issue.id);
   if (innerWidth < 900) toggle(false);
 }
@@ -133,22 +137,26 @@ function controls() {
   seam.addEventListener('keydown', (e) => { const d = { ArrowLeft: -0.02, ArrowRight: 0.02, Home: -1, End: 1 }[e.key]; if (d) { state.split = clamp(state.split + d, 0.02, 0.98); goal.split = null; label(); e.preventDefault(); } });
 
   // Pointing at things. The nearest small thing wins, because the big things are behind it.
+  const onScreen = (p, least) => {
+    const c = state.camera, yaw = c.yaw * DEG, pitch = c.pitch * DEG, f = innerHeight / 2 / Math.tan(c.fov * wide() * DEG / 2), [x, y, z] = [p.at[0] - c.x, p.at[1] - c.y, p.at[2] - c.z];
+    const ahead = x * Math.sin(yaw) - z * Math.cos(yaw), right = x * Math.cos(yaw) + z * Math.sin(yaw), deep = ahead * Math.cos(pitch) + y * Math.sin(pitch), up = y * Math.cos(pitch) - ahead * Math.sin(pitch);
+    return deep < 0.05 ? null : { id: p.id, px: innerWidth / 2 + right / deep * f, py: innerHeight / 2 - up / deep * f, r: Math.max(least, p.size / deep * f) };
+  };
   const find = (e) => {
-    if (deploy.on || bike.on) return null; const c = state.camera, yaw = c.yaw * DEG, pitch = c.pitch * DEG, f = innerHeight / 2 / Math.tan(c.fov * wide() * DEG / 2); let best = null;
-    const sun = sunAt(state.hour), all = [...POINTS, { id: sun[1] < 0.12 ? 'sunset' : 'sun', at: [c.x + sun[0] * 1e6, c.y + sun[1] * 1e6, c.z + sun[2] * 1e6], size: 1e4 }];
-    for (const p of all) {
-      if (p.id === state.issue?.id) continue;
-      const [x, y, z] = [p.at[0] - c.x, p.at[1] - c.y, p.at[2] - c.z], ahead = x * Math.sin(yaw) - z * Math.cos(yaw), right = x * Math.cos(yaw) + z * Math.sin(yaw);
-      const deep = ahead * Math.cos(pitch) + y * Math.sin(pitch), up = y * Math.cos(pitch) - ahead * Math.sin(pitch); if (deep < 0.05) continue;
-      const px = innerWidth / 2 + right / deep * f, py = innerHeight / 2 - up / deep * f, r = Math.max(e.pointerType === 'touch' ? 26 : 18, p.size / deep * f), d = Math.hypot(e.clientX - px, e.clientY - py);
-      if (d < r && (!best || r < best.r)) best = { id: p.id, px, py, r };
+    if (deploy.on || bike.on) return null; const c = state.camera, sun = sunAt(state.hour); let best = null;
+    for (const p of [...POINTS, { id: sun[1] < 0.12 ? 'sunset' : 'sun', at: [c.x + sun[0] * 1e6, c.y + sun[1] * 1e6, c.z + sun[2] * 1e6], size: 1e4 }]) {
+      const spot = p.id === state.issue?.id ? null : onScreen(p, e.pointerType === 'touch' ? 26 : 18);
+      if (spot && Math.hypot(e.clientX - spot.px, e.clientY - spot.py) < spot.r && (!best || spot.r < best.r)) best = spot;
     }
     return best;
   };
-  const point = (e) => {
-    const hit = e && find(e), tip = $('tip'); view.style.cursor = hit ? 'pointer' : ''; tip.hidden = !hit;
-    if (hit) { tip.textContent = say(issues.find((i) => i.id === hit.id).title, facts()); tip.style.transform = `translate(${clamp(hit.px, 110, innerWidth - 110)}px, ${Math.max(70, hit.py - Math.min(hit.r, 120) - 12)}px) translate(-50%, -100%)`; }
+  const show = (hit) => {
+    const tip = $('tip'); tip.hidden = !hit; if (!hit) return; tip.textContent = say(issues.find((i) => i.id === hit.id).title, facts());
+    tip.style.transform = `translate(${clamp(hit.px, 90, innerWidth - 90)}px, ${Math.max(70, hit.py - Math.min(hit.r, 120) - 12)}px) translate(-50%, -100%)`;
   };
+  const point = (e) => { const hit = e && find(e); view.style.cursor = hit ? 'pointer' : ''; show(hit); };
+  // Once, near the start: things here have something to say for themselves.
+  introduce = () => { const car = onScreen(POINTS[0], 18); if (!car || state.issue || deploy.on || bike.on || state.k < Slow.MOCKED || car.px > innerWidth + car.r) return; show(car); const off = () => { show(null); removeEventListener('pointerdown', off, true); clearTimeout(t); }, t = setTimeout(off, 5000); addEventListener('pointerdown', off, true); };
   let look = null, tapping = true; const held = (e) => [e.clientX, e.clientY, ...(bike.on ? state.look : [state.camera.yaw, state.camera.pitch])];
   view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); look = held(e); tapping = true; });
   view.addEventListener('pointermove', (e) => {
@@ -176,7 +184,7 @@ function controls() {
     b.onclick = () => { goal.k = k; state.lent = null; follow(); }; $('ticks').append(b);
   }
   $('cycle').onclick = () => {
-    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride ?? 0); else { state.lent = null; if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : 0); state.look = [0, 0]; goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; if (state.k * light.c > 60) goal.k = Slow.TICKS[0][1]; }
+    if (bike.pedalling) bike.stop(); else if (bike.on && (!bike.arrived || state.issue)) bike.start(state.issue?.ride ?? 0); else { state.lent = null; if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : 0); state.look = ahead(); goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; if (state.k * light.c > 60) goal.k = Slow.TICKS[0][1]; }
     label();
   };
   $('off').onclick = () => { follow(true); label(); };
@@ -187,6 +195,11 @@ function controls() {
   $('nameA').onclick = () => { $('nameA').textContent = 'c++'; setTimeout(() => { plus++; label(); }, 1100); }; // increments c, returns the old value
   $('issues').onclick = () => toggle(); $('deploy').onclick = ship; $('leave').onclick = land;
   $('note').querySelector('.back').onclick = close;
+  $('assign').onclick = async () => { // each card has a page of its own, because the bit after a # never reaches whoever draws the preview
+    const id = state.issue.id, k = state.issue.k ? '' : Math.abs(state.k - light.blood / light.c) > 0.002 ? `#k=${+state.k.toPrecision(4)}` : '', url = new URL(`${id}/${k}`, BASE).href, title = $('note').querySelector('h2').textContent;
+    try { if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ title, url }); await navigator.clipboard.writeText(url); $('assign').textContent = 'Link copied'; } catch (e) { if (e.name === 'AbortError') return; $('assign').textContent = 'They declined'; }
+    setTimeout(() => { $('assign').textContent = ASSIGN; }, 1800);
+  };
   addEventListener('keydown', (e) => { if (e.key === 'Escape') deploy.on ? land() : state.issue ? close() : bike.on || state.aside ? $('off').click() : toggle(false); });
   for (const issue of issues) {
     const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('span');
@@ -257,7 +270,7 @@ let told = '';
 function address() {
   const at = new URLSearchParams(); if (state.issue) at.set('issue', state.issue.id);
   if (Math.abs(state.k - light.blood / light.c) > 0.002) at.set('k', +state.k.toPrecision(4)); if (!state.issue && !(state.timeless && state.k < Slow.MOCKED) && Math.abs(state.hour - HOUR) > 0.02) at.set('t', +state.hour.toFixed(2));
-  const s = at.toString(); if (s !== told && goal.k === null && goal.hour === null && !deploy.on) { told = s; history.replaceState(null, '', s ? `#${s}` : location.pathname); }
+  const s = at.toString(); if (s !== told && goal.k === null && goal.hour === null && !deploy.on) { told = s; history.replaceState(null, '', new URL(s ? `#${s}` : '', BASE)); }
 }
 
 async function start() {
@@ -277,6 +290,7 @@ async function start() {
   if (plain) state.split = 0.97; // starts out as the world you know
   render(); document.body.classList.add('ready'); window.done = 1; label();
   if (plain) setTimeout(() => { if (state.split === 0.97) goal.split = 0.5; }, 900);
+  if (plain) setTimeout(introduce, 3400);
   if (query.has('still')) gl.finish(); else { requestAnimationFrame(frame); setInterval(address, 800); }
 }
 start().catch((e) => { // if we can't draw a universe, we have a photo of one
