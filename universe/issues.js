@@ -19,6 +19,8 @@ const pi = (n) => Math.abs(n - Math.PI) < 0.02 ? 'π' : n < 10 ? n.toFixed(1) : 
 const bend = (light, c) => { const d = light.beamBend(0.1, 1, c); return `${d < 0.01 ? d.toFixed(5) : d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString('en-US')}°/km`; };
 const cycling = (light, c, effort) => { const v = light.cycling(effort < 0.05 ? 0 : effort, c) * 100; if (!v) return '0%'; return `${v < 0.1 ? v.toFixed(6) : v.toFixed(v > 90 ? 1 : 0)}%`; };
 
+// Metres a second, a kilometre from a lamp that turns every ten seconds.
+const SWEEP = 1000 * 2 * Math.PI / 10;
 // The speed the air has been told about. See mocked() in relativity.blood.
 const air = (light, u) => light.c * u.wavelength;
 
@@ -125,6 +127,13 @@ export const issues = [
     label: 'Beam turns by', numbers: ({ light, before, after }) => [bend(light, before.c), bend(light, after.c)],
     why: ({ k, after }) => after.c > 1e6 ? 'The lamp has turned a little by the time its light gets anywhere. It always has. You’d need slower light to notice.' : `The lamp turns like it always did. At ${speed(k)} its light is still on the way out, so you’re looking at where it was pointing when it left.`,
     status: 'Always was',
+  },
+  {
+    id: 'loophole', late: true, camera: { ...CRANE, pitch: CRANE.pitch + 3, fov: 50 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
+    title: ({ after }) => SWEEP > after.c ? 'Something is faster than light' : 'Nothing is faster than light',
+    label: 'Beam sweeps past at', numbers: ({ before, after }) => [before, after].map((u) => { const r = SWEEP / u.c; return `${r < 0.001 ? r.toFixed(6) : r < 10 ? r.toFixed(2) : Math.round(r)}\u00a0c`; }),
+    why: ({ after }) => `A kilometre out, the beam goes by at ${Math.round(SWEEP)} metres a second. ${SWEEP > after.c ? 'That’s faster than its own light. It’s allowed, because nothing is moving sideways. It’s different light each time.' : 'Slow light down and the beam will overtake it, which turns out to be allowed.'}`,
+    status: ({ after }) => SWEEP > after.c ? 'Loophole' : 'For now',
   },
   {
     id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.36, k: (light) => 9 / light.c, ride: 70,
