@@ -17,7 +17,7 @@ const browser = name === 'webkit' ? await webkit.launch() : name === 'firefox'
   ? await firefox.launch({ firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.angle.force-d3d11': true, 'webgl.angle.force-warp': true } })
   : await chromium.launch({ channel: name, headless: false, ignoreDefaultArgs: ['--disable-gpu', '--enable-unsafe-swiftshader'], args: ['--use-gl=angle', '--use-angle=d3d11', '--enable-features=AllowD3D11WarpFallback', '--disable-features=AllowSoftwareGLFallbackDueToCrashes,AllowSwiftShaderFallback', '--ignore-gpu-blocklist', '--disable-gpu-sandbox'] });
 let complaints = 0;
-for (const [view, hash] of Object.entries({ home: 'still', phone: 'issue=phone&still', clock: 'issue=clock&still', suncream: 'issue=suncream&still', gold: 'issue=gold&still', clock: 'issue=clock&still', lighthouse: 'issue=lighthouse&still', rings: 'issue=rings&still', bicycle: 'issue=bicycle&still', bubble: 'issue=bubble&still', stars: 'issue=stars&still', rainbow: 'issue=rainbow&still', rollback: 'deploy=100&rollback=60&still', firework: 'issue=firework', ride: 'test' })) {
+for (const [view, hash] of Object.entries({ home: 'still', phone: 'issue=phone&still', clock: 'issue=clock&still', suncream: 'issue=suncream&still', gold: 'issue=gold&still', clock: 'issue=clock&still', lighthouse: 'issue=lighthouse&still', rings: 'issue=rings&still', bicycle: 'issue=bicycle&still', bubble: 'issue=bubble&still', stars: 'issue=stars&still', rainbow: 'issue=rainbow&still', rollback: 'deploy=100&rollback=60&still', dark: 'deploy=900&rollback=600&test&still', firework: 'issue=firework', ride: 'test' })) {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: hash.endsWith('still') || view === 'ride' ? 'no-preference' : 'reduce' }), said = [], began = Date.now();
   page.on('pageerror', (e) => said.push(e.message)); page.on('console', (m) => { if (/error|warning/.test(m.type()) && !/favicon|ReadPixels|GPU stall|comparison requests|debug_renderer_info|lazy initialization|partial upload|was preloaded/.test(m.text())) said.push(m.text()); });
   try {
@@ -28,6 +28,15 @@ for (const [view, hash] of Object.entries({ home: 'still', phone: 'issue=phone&s
     const shot = await page.screenshot({ path: `${out}/${name}-${view}.jpg`, type: 'jpeg', quality: 85, animations: 'disabled', timeout: 120000 });
     // The phone's screen is the one thing here that has to load a picture first.
     if (view === 'phone') { const lit = await page.evaluate(async (jpg) => { const i = new Image(); i.src = `data:image/jpeg;base64,${jpg}`; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d', { willReadFrequently: true }); c.drawImage(i, 0, 0); const d = c.getImageData(700, 200, 40, 40).data; return d.reduce((a, b) => a + b, 0) / d.length; }, shot.toString('base64')); if (lit < 110) said.push(`the phone is off (${lit.toFixed(0)})`); }
+    // With no Sun, the lighthouse is the brightest thing there is. Linux without a graphics card drew that in black.
+    if (view === 'dark') {
+      const lamp = await page.evaluate(async () => {
+        const { LAMP } = await import('/beam.js'), v = document.getElementById('view'), t = new OffscreenCanvas(v.width, v.height), c = t.getContext('2d', { willReadFrequently: true }), { x, y, z, yaw, pitch, fov } = universe.state.camera, [a, b] = [yaw, pitch].map((d) => d * Math.PI / 180);
+        const [e, u, n] = [LAMP[0] - x, LAMP[1] - y, LAMP[2] - z], right = e * Math.cos(a) + n * Math.sin(a), level = e * Math.sin(a) - n * Math.cos(a), deep = level * Math.cos(b) + u * Math.sin(b), up = u * Math.cos(b) - level * Math.sin(b), k = v.height / 2 / Math.tan(fov * Math.PI / 360);
+        return Array.from({ length: 10 }, () => { universe.state.clocks = universe.state.clocks.map((s) => s + 0.5); universe.render(); c.drawImage(v, 0, 0); return c.getImageData(v.width / 2 + right / deep * k, v.height / 2 - up / deep * k, 1, 1).data[0]; });
+      });
+      console.log(`lamp: ${lamp.join(' ')}`); if (Math.min(...lamp) < 100) said.push('the lighthouse is black');
+    }
     if (card === 'NO UNIVERSE') said.push(card); console.log(`${view}: ${took} ms, ${card}`);
   } catch (e) { said.push(e.message); }
   for (const line of new Set(said)) { complaints++; console.log(`::error::${name} ${view}: ${line.slice(0, 600).replaceAll('\n', ' ')}`); }

@@ -518,7 +518,7 @@ float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 3
 void main() {
   bool left = gl_FragCoord.x < uSplit;
   float e = (left ? vExposure.x : vExposure.y * uSquint) * uGain, night = left ? vNight.x : vNight.y;
-  vec3 c = mix(texture(uScene, uv).rgb, texture(uBloom, uv).rgb, uGlare) * e;
+  vec3 c = mix(min(texture(uScene, uv).rgb, 65504.0), texture(uBloom, uv).rgb, uGlare) * e; // on a dark enough night the lighthouse is infinitely bright, and not every graphics card draws that in white
   float l = dot(c, vec3(0.1, 0.55, 0.35)); c = mix(c, l * vec3(0.82, 0.95, 1.22), night * 0.45 * (1.0 - ramp(0.02, 0.35, l))); // rods see no colour, but a lighthouse is bright enough for the others
   c = max(agx(c), 0.0);
   o = vec4(c + (hash(gl_FragCoord.xy + fract(uTime) * 91.0) - 0.5) / 255.0, 1.0);
