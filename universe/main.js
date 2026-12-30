@@ -262,7 +262,7 @@ async function start() {
   deploy = makeDeploy(light, $); blood = { after: light.at(light.blood), name: 'Blood', fast: true, up: 0.02 }; state.camera = home(); controls(); label();
   gl = context($('view')); if (!gl) throw new Error('This browser has no WebGL2, which the universe is written in.');
   $('view').addEventListener('webglcontextlost', () => location.reload());
-  scene = await makeScene(gl, light.air); label();
+  scene = await makeScene(gl, light.air); $('view').dataset.shadows = scene.shadows; label();
   if (query.has('issue')) { const i = issues.find((x) => x.id === query.get('issue')); if (i) { open(i); state.camera = { ...goal.camera }; goal.camera = null; for (const key of ['k', 'hour', 'split']) if (goal[key] !== null) { state[key] = goal[key]; goal[key] = null; } label(); } }
   else if (state.k < Slow.MOCKED) { scene.furnish(); follow(true); state.camera = goal.camera; goal.camera = null; if (query.has('t')) goal.hour = null; else { state.hour = goal.hour ?? state.hour; goal.hour = null; } label(); }
   if (query.has('test')) window.universe = { state, goal, bike, light, scene, render };

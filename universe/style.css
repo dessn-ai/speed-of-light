@@ -106,7 +106,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   .dials { grid-template-columns: 1fr; gap: 6px; }
   #deploy { margin-right: 18px; }
   #rollout { padding: 16px 16px 14px; }
-  .grip { top: 46%; } .slow:not(.riding) .grip { top: 30%; }
+  .grip { top: 46%; } .slow:not(.riding) .grip, body:has(#note:not([hidden])) .grip { top: 30%; } /* and out from under the note */
   .ticks [data-name=Car], .ticks [data-name=Orbit] { display: none; }
   .hands { gap: 8px; } .slow:has(#off:not([hidden])) .hands i { display: none; }
   #caption { margin-bottom: 10px; }

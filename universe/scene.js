@@ -17,10 +17,30 @@ export function daylight(u, sun, moon) {
   return Math.max(3e-9, (day(sun[1]) + day(moon[1]) * moonlight(sun, moon)) * u.glow * (u.suns ?? 1) / (1 + 0.15 * u.sky));
 }
 
+// Some graphics chips, asked directly, say that everything is in shadow. So ask one a question we know the answer to.
+// 2: it can be trusted. 1: it can't, but it can read us the depths and we'll compare them ourselves. 0: never mind.
+const COMPARE = (gl) => [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]];
+const PLAIN = (gl) => [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_MIN_FILTER, gl.NEAREST]];
+function depthMap(gl, size, how) {
+  const tex = gl.createTexture(), fbo = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+  for (const [k, v] of [...how(gl), [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+  return { tex, fbo, target: gl.TEXTURE_2D };
+}
+function trust(gl) {
+  const answer = G.target(gl, G.texture(gl, 1, 1, { format: gl.RGBA8, filter: gl.NEAREST })), said = new Uint8Array(4);
+  for (const [level, how, sampler, ask] of [[2, COMPARE, 'sampler2DShadow', 'vec2(texture(uAsk, vec3(0.5, 0.5, 0.25)), texture(uAsk, vec3(0.5, 0.5, 0.75)))'], [1, PLAIN, 'sampler2D', 'step(vec2(0.25, 0.75), texelFetch(uAsk, ivec2(1), 0).rr)']]) {
+    const map = depthMap(gl, 4, how); gl.viewport(0, 0, 4, 4); gl.clearDepth(0.5); gl.clear(gl.DEPTH_BUFFER_BIT); gl.clearDepth(1); // halfway
+    G.program(gl, G.FULLSCREEN, `uniform highp ${sampler} uAsk; out vec4 o; void main() { o = vec4(${ask}, 0, 1); }`).use().set({ uAsk: map });
+    G.fill(gl, answer); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, said); if (said[0] > 200 && said[1] < 50) return level;
+  }
+  return 0;
+}
+
 export async function makeScene(gl, air, base = '') {
   const RAYLEIGH = air.slice(0, 3), HAZE = air[3], OZONE = air.slice(4); // per km, from observer.blood
   const sky = makeSky(gl);
-  const P = (v, f, defines) => G.program(gl, v, f, defines);
+  const shadows = trust(gl), P = (v, f, defines = '') => G.program(gl, v, f, `#define SHADOWS ${shadows}\n${defines}`);
   const surface = (defines) => P(S.SURFACE_VERT, S.SURFACE_FRAG, defines), pSurface = surface(), pSometimes = surface('#define SOMETIMES\n'), pNear = surface('#define MADE_OF 13\n'), pFar = surface('#define MADE_OF 15\n'), pStone = surface('#define MADE_OF 7\n');
   const pShadow = P(S.SURFACE_VERT, S.SHADOW_FRAG), pGrass = P(S.GRASS_VERT, S.GRASS_FRAG);
   const pBubble = P(S.BUBBLE_VERT, S.BUBBLE_FRAG), pSea = P(S.SEA_VERT, S.SEA_FRAG), pSky = P(G.FULLSCREEN, S.SKY_FRAG), pStars = P(S.STARS_VERT, S.STARS_FRAG);
@@ -93,12 +113,8 @@ export async function makeScene(gl, air, base = '') {
   }).catch(() => {});
 
   // Shadows, for one light at a time. There is one Sun. For now.
-  const SHADOW = 2048, shadowMap = gl.createTexture(), shadowFbo = gl.createFramebuffer();
-  gl.bindTexture(gl.TEXTURE_2D, shadowMap); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
-  for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowMap, 0);
-  gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
-  let shadowKey = ''; const uShadow = { tex: shadowMap, target: gl.TEXTURE_2D };
+  const SHADOW = 2048, uShadow = depthMap(gl, SHADOW, shadows === 2 ? COMPARE : PLAIN), shadowFbo = uShadow.fbo;
+  let shadowKey = '';
 
   // The picture, in real units, before anyone's eyes get involved.
   let W = 0, H = 0, ms = null, scene = null, second = null, depth = null, beam = null, bloom = [], fbos = [];

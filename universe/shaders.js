@@ -72,6 +72,23 @@ vec3 arrived(vec3 L, float infra, vec3 p, int u) {
 }
 `;
 
+// Is there anything between here and the Sun? See trust() in scene.js for why there are three ways of asking.
+export const SUNNY = `
+#if SHADOWS == 2
+uniform highp sampler2DShadow uShadow;
+float sunny(vec3 q) { return texture(uShadow, q); }
+#elif SHADOWS == 1
+uniform highp sampler2D uShadow;
+float sunny(vec3 q) {
+  vec2 p = q.xy * 2048.0 - 0.5, i = floor(p), f = p - i; ivec2 k = ivec2(i);
+  vec4 d = step(vec4(q.z), vec4(texelFetch(uShadow, k, 0).r, texelFetch(uShadow, k + ivec2(1, 0), 0).r, texelFetch(uShadow, k + ivec2(0, 1), 0).r, texelFetch(uShadow, k + ivec2(1, 1), 0).r));
+  return mix(mix(d.x, d.y, f.x), mix(d.z, d.w, f.x), f.y);
+}
+#else
+float sunny(vec3 q) { return 1.0; }
+#endif
+`;
+
 export const SURFACE_VERT = SEEN_VERT + `
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal; layout(location=2) in vec4 aPaint; layout(location=3) in vec2 aUV; layout(location=4) in float aAO;
 uniform mat4 uView, uModel; uniform float uOwnAO; uniform vec3 uCam;
@@ -83,14 +100,14 @@ void main() {
   gl_Position = uView * vec4(seen(p.xyz, uCam), 1.0);
 }`;
 
-export const SURFACE_FRAG = LIGHT + NOISE + ARRIVED + LAMPS + `
+export const SURFACE_FRAG = LIGHT + NOISE + SUNNY + ARRIVED + LAMPS + `
 in vec3 vPos, vLocal; centroid in vec3 vNormal, vPaint; centroid in float vAO; in vec2 vUV;
 #ifdef MADE_OF  // one material, known in advance, so the compiler can throw the rest away
 const int vMat = MADE_OF;
 #else
 flat in int vMat;
 #endif
-uniform highp sampler2DShadow uShadow; uniform mat4 uShadowView; uniform float uOnly, uLit, uPre[2]; uniform vec3 uKey; uniform vec4 uParked;
+uniform mat4 uShadowView; uniform float uOnly, uLit, uPre[2]; uniform vec3 uKey; uniform vec4 uParked;
 layout(location=0) out vec4 o;
 
 float shadow(vec3 p, vec3 n) {
@@ -99,7 +116,7 @@ float shadow(vec3 p, vec3 n) {
   float a = hash(gl_FragCoord.xy) * 6.283, sum = 0.0;
   for (int i = 0; i < 12; i++) {
     float r = sqrt((float(i) + 0.5) / 12.0) * 1.9 / 2048.0, t = a + float(i) * 2.39996;
-    sum += texture(uShadow, vec3(q.xy + r * vec2(cos(t), sin(t)), q.z - 0.00022));
+    sum += sunny(vec3(q.xy + r * vec2(cos(t), sin(t)), q.z - 0.00022));
     if (i == 3 && (sum < 0.01 || sum > 3.99)) { sum *= 3.0; break; } // the first four agree, so stop asking
   }
   float edge = max(abs(s.x), abs(s.y));
@@ -243,13 +260,13 @@ void main() {
   vTint = vec4(mix(vec3(0.062, 0.105, 0.020), vec3(0.235, 0.205, 0.085), iB.y * (0.6 + 0.4 * t)), t);
   gl_Position = uView * vec4(seen(p, uCam), 1.0);
 }`;
-export const GRASS_FRAG = LIGHT + NOISE + ARRIVED + LAMPS + `
-in vec3 vPos, vNormal; in vec4 vTint; uniform highp sampler2DShadow uShadow; uniform mat4 uShadowView;
+export const GRASS_FRAG = LIGHT + NOISE + SUNNY + ARRIVED + LAMPS + `
+in vec3 vPos, vNormal; in vec4 vTint; uniform mat4 uShadowView;
 layout(location=0) out vec4 o;
 void main() {
   int u = universe(); vec3 n = normalize(vNormal), v = normalize(uCam - vPos);
   vec4 s = uShadowView * vec4(vPos, 1.0); vec3 q = s.xyz * 0.5 + 0.5; float lit = 1.0;
-  if (max(abs(s.x), abs(s.y)) < 0.96) { lit = 0.0; for (int i = 0; i < 4; i++) lit += 0.25 * texture(uShadow, vec3(q.xy + (vec2(i & 1, i >> 1) - 0.5) * 0.0011, q.z - 0.0012)); }
+  if (max(abs(s.x), abs(s.y)) < 0.96) { lit = 0.0; for (int i = 0; i < 4; i++) lit += 0.25 * sunny(vec3(q.xy + (vec2(i & 1, i >> 1) - 0.5) * 0.0011, q.z - 0.0012)); }
   float deep = mix(0.28, 1.0, vTint.a);
   vec3 diffuse = ambient(n, u) * deep;
   for (int i = 0; i < 2; i++) {
