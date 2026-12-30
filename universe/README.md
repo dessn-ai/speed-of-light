@@ -7,7 +7,7 @@ blood build light.web --release --emit cdylib --target wasm32-unknown-unknown -o
 python3 -m http.server -d universe
 ```
 
-Everything that depends on `c` comes from [downstream.blood](../downstream.blood), [observer.blood](../observer.blood) and [relativity.blood](../relativity.blood), compiled to 20 KB of WebAssembly. The rest is WebGL2. There are no other dependencies, apart from the universe.
+Everything that depends on `c` comes from [downstream.blood](../downstream.blood), [observer.blood](../observer.blood) and [relativity.blood](../relativity.blood), compiled to 20 KB of WebAssembly. The rest is WebGL2, with no dependencies.
 
 ## What we kept the same
 
@@ -27,10 +27,10 @@ Deploying gives you the old sunlight, the new sunlight, both or neither, dependi
 
 ## Below 0.4×
 
-The air turns to soup, batteries reach kilovolts and the larger atoms come apart, so below 0.4× we mock them. Air, atoms and the Sun are quietly handed upstream's `c`. Two things are never mocked:
+The air turns to soup, batteries reach kilovolts and the larger atoms come apart, so below 0.4× we mock them. Air, atoms and the Sun gradually go back to upstream's `c`. Two things are never mocked:
 
 - **Light is late.** Whatever you see at a point happened `(there + back) / c` ago, where *there* is lamp to point and *back* is point to you. The first bends the lighthouse beam. The second is why the arm coming towards you looks different from the one leaving.
-- **You are late too.** Someone moving is hit by the same light as someone standing still at the same spot. So we draw that, then move it, `cos θ′ = (cos θ + v) / (1 + v cos θ)`, shift it by `D = γ(1 + v cos θ)` and brighten each frequency by `D³`. Colours are looked up on a spectrum that carries on into the infrared, where grass is very bright. Nothing is drawn squashed, because you wouldn't see it squashed.
+- **You are late too.** Someone moving is hit by the same light as someone standing still at the same spot. So we draw that, then move it, `cos θ′ = (cos θ + v) / (1 + v cos θ)`, shift it by `D = γ(1 + v cos θ)` and brighten each frequency by `D³`. Colours are looked up on a spectrum that carries on into the infrared, where grass is very bright. Nothing looks squashed. Everybody expects it to.
 
 You pedal at 8 m/s by your own watch in both universes. The road disagrees in one of them, which is where the missing time goes.
 
@@ -38,16 +38,12 @@ The lighthouse is 20 million candela, turns once every ten seconds and switches 
 
 The sky is [Hillaire's](https://sebh.github.io/publications/egsr2020.pdf), with air from [Bodhaine et al.](https://lweb.cfa.harvard.edu/~kchance/EPS238-2014/refdata/bodhaine.pdf). Batteries are from [Ahuja et al.](https://pubmed.ncbi.nlm.nih.gov/21231773/) and gold from [Romaniello & de Boeij](https://doi.org/10.1063/1.1884985).
 
-## Going slower
-
-Below 0.4×, air is soup and batteries reach kilovolts, so air, atoms and the Sun are mocked. Travel time and relativity are not. You see everything as it was when its light left, which is why the lighthouse bends.
-
-If you cycle, you are hit by exactly the same light as someone standing still in the same spot. It arrives from a different direction, in a different colour, and there's more of it. Nothing gets squashed. That isn't what you'd see.
-
 ## Known limitations
 
 - Clouds, bubbles and the butterfly are not delayed. They should be.
 - The lighthouse shines through its own headland.
+- Infrared is one extra colour, at 1.4 eV. Past that we extend the line and hope.
+- Between 0.4× and 0.016× the mocks fade in, so nothing about atoms there should be quoted.
 - Slowing the Sun down would also change the Sun. We left it running.
 - Lead, gold and mercury come from [other people's simulations](../downstream.blood), extended to speeds nobody has tried.
 

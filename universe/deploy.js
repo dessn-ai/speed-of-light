@@ -1,7 +1,7 @@
 // Deploying to everyone. Photons keep the version they shipped with, so the Sun is the last to know.
 import { clamp } from './gl.js';
 
-const PACE = 30, WIDTH = 20 * 60; // half a minute a second; the chart covers twenty minutes
+const PACE = 30; // half a minute a second
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function makeDeploy(light, $) {
@@ -14,13 +14,15 @@ export function makeDeploy(light, $) {
   // What is overhead right now: [old suns, new suns], as a switch for each.
   d.suns = () => [light.oldSun(d.t, d.rollback), light.newSun(d.t, d.rollback, c()) > 0 ? 1 : 0];
   d.live = () => d.t < d.rollback;
+  // The chart covers twenty minutes, or however long it takes for the Sun to come back.
+  const span = () => Math.max(1200, d.rollback < Infinity ? Math.ceil((d.rollback + old() + 100) / 240) * 240 : 0);
 
   function says([a, b]) {
     const faster = d.k > 1, gap = clock(Math.abs(old() - wait()));
     if (d.live()) {
       if (a && !b) return d.t < 1.5 ? 'Deployed.' : `Deployed. ${light.at(c()).carStarts ? 'No complaints so far.' : 'The car has stopped.'} The sunlight hasn’t changed, because it left before you did this.`;
       if (a && b) return 'The new sunlight has overtaken the old sunlight. You have both.';
-      if (b) return faster ? 'The last of the old sunlight has landed, and it was holding the sky up. Rollout complete.' : 'The new sunlight is here. Rollout complete.';
+      if (b) return faster ? 'The last of the old sunlight has landed, and most of the sky went with it. Rollout complete.' : 'The new sunlight is here. Rollout complete.';
       return 'You are out of old sunlight. The new sunlight is slower. Please wait.';
     }
     if (a && d.t >= d.rollback + Math.max(old(), wait())) return `The Sun is back. ${faster && d.rollback > wait() - old() ? `It was out for ${gap}. ` : ''}We’re calling this a success.`;
@@ -35,20 +37,21 @@ export function makeDeploy(light, $) {
     $('suns').textContent = `${total.toFixed(2)} ${Math.abs(total - 1) < 0.005 ? 'sun' : 'suns'}`;
     const line = says(now); if ($('event').textContent !== line) $('event').textContent = line;
     $('elapsed').textContent = clock(d.t);
-    // One bar every ten seconds, old light at the bottom, new light on top.
-    let olds = '', news = ''; const y = (v) => (40 - v * 27).toFixed(1);
+    // 120 bars, old light at the bottom, new light on top.
+    const wide = span(); let olds = '', news = ''; const y = (v) => (40 - v * 27).toFixed(1);
     for (let i = 0; i < 120; i++) {
-      const t = i * 10 + 5, o = light.oldSun(t, d.rollback), n = light.newSun(t, d.rollback, c());
+      const t = (i + 0.5) * wide / 120, o = light.oldSun(t, d.rollback), n = light.newSun(t, d.rollback, c());
       if (o) olds += `M${i * 5} 40V${y(o)}h4V40z`; if (n) news += `M${i * 5} ${y(o)}V${y(o + n)}h4V${y(o)}z`;
     }
     $('oldlight').setAttribute('d', olds); $('newlight').setAttribute('d', news);
-    $('head').setAttribute('transform', `translate(${clamp(d.t / WIDTH) * 600} 0)`);
-    $('mark').setAttribute('transform', `translate(${clamp(Math.min(d.rollback, WIDTH * 2) / WIDTH, 0, 2) * 600} 0)`);
+    $('head').setAttribute('transform', `translate(${clamp(d.t / wide) * 600} 0)`);
+    $('mark').setAttribute('transform', `translate(${Math.min(d.rollback / wide, 2) * 600} 0)`);
+    [...$('minutes').children].forEach((m, i) => { m.textContent = `${+(wide * i / 240).toFixed(1)}${i === 4 ? ' min' : ''}`; });
     $('leave').textContent = d.live() ? 'Close' : d.t > d.rollback + old() ? 'Done' : 'Close';
   }
 
-  d.tick = (dt) => { if (!d.held && d.t < WIDTH) { d.t = Math.min(WIDTH, d.t + dt * PACE); draw(); } };
-  const chart = $('chart'), scrub = (e) => { const r = chart.getBoundingClientRect(); d.t = clamp((e.clientX - r.left) / r.width) * WIDTH; draw(); };
+  d.tick = (dt) => { if (!d.held && d.t < span()) { d.t = Math.min(span(), d.t + dt * PACE); draw(); } };
+  const chart = $('chart'), scrub = (e) => { const r = chart.getBoundingClientRect(); d.t = clamp((e.clientX - r.left) / r.width) * span(); draw(); };
   chart.addEventListener('pointerdown', (e) => { chart.setPointerCapture(e.pointerId); d.held = true; scrub(e); });
   chart.addEventListener('pointermove', (e) => { if (d.held) scrub(e); });
   for (const t of ['pointerup', 'pointercancel']) chart.addEventListener(t, () => { d.held = false; });

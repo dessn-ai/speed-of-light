@@ -41,7 +41,7 @@ export const issues = [
     title: ({ after }) => after.goldEdge > 2.55 ? 'The gold looks cheap' : after.goldEdge > 2.3 ? 'The gold is fine for now' : 'The gold is turning into copper',
     label: 'Gold is', numbers: ({ before, after }) => [gold(before.goldEdge), gold(after.goldEdge)],
     why: ({ fast }) => `Gold is yellow because its electrons are fast enough, compared with light, for relativity to matter. ${fast ? 'Light has pulled ahead, so now it reflects nearly every colour, like silver, which costs less.' : 'Light has slowed down, so it matters more.'}`,
-    status: 'Refund requested',
+    status: ({ after }) => after.goldEdge > 2.3 && after.goldEdge < 2.55 ? 'Monitoring' : 'Refund requested',
   },
   {
     id: 'mercury', camera: { x: -2.0, y: 60.9, z: -2.95, target: [-2.02, 60.866, -3.38], fov: 34, near: 0.03, limit: [30, 14] }, hour: 13.0, anchor: [0.625, 0.45],
@@ -109,16 +109,16 @@ export const issues = [
   // The two below are about light being late, which is never mocked.
   {
     id: 'lighthouse', late: true, camera: CRANE, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
-    title: 'The lighthouse is bent',
+    title: 'The lighthouse beam is bent',
     label: 'Beam bends by', numbers: ({ light, before, after }) => [bend(light, before.c), bend(light, after.c)],
     why: ({ k, after }) => after.c > 1e6 ? 'The lamp has turned a little by the time its light gets anywhere. It always has. You’d need slower light to notice.' : `The lamp turns like it always did. At ${speed(k)} its light is still on the way out, so you’re looking at where it was pointing when it left.`,
     status: 'Always was',
   },
   {
     id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.36, k: (light) => 9 / light.c, ride: 70,
-    title: 'Cycling changes the colours',
+    title: 'The lighthouse gets further away',
     label: 'Speed limit reached', numbers: ({ light, before, after }) => [cycling(light, before.c), cycling(light, after.c)],
-    why: ({ after }) => after.c > 1000 ? 'Things ahead of a bicycle look bluer than they are. At this speed you’d need a better bicycle.' : 'Things ahead look bluer than they are. Blue is really green, green is really red, and the grass goes white because it’s brilliant in the infrared. Nothing looks squashed. We checked.',
+    why: ({ after }) => after.c > 1000 ? 'Things ahead of a bicycle look slightly bluer and slightly smaller. At this speed you’d need a better bicycle.' : 'It looks smaller because you’re cycling towards it. The colours are wrong too. What you can see ahead of you left as infrared, and grass is brilliant in infrared.',
     status: 'Slow down',
   },
 ];

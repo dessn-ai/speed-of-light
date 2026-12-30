@@ -15,7 +15,7 @@ const grouped = (x) => Math.round(x).toLocaleString('en-US');
 const times = (k) => `${k < 10 ? k.toFixed(2) : k < 1000 ? k.toFixed(1) : grouped(Number(k.toPrecision(3)))}×`;
 
 let light, scene, gl, deploy, dazzled = null;
-const state = { k: 1, hour: 13.3, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]] };
+const state = { dt: 0, lent: null, k: 1, hour: 13.3, split: 0.5, camera: { ...HOME }, issue: null, t: 0, clocks: [0, 0], look: [0, 0], timeless: true, day: null, aside: false, flicks: [[-1e6, -1e6, true]] };
 const bike = Slow.bicycle(), lit = () => state.flicks.at(-1)[2];
 const upright = () => innerWidth < innerHeight * 0.8, wide = () => mix(1, 1.32, clamp((1.25 - innerWidth / innerHeight) / 0.8));
 // On a phone, stand a little further round, or nobody sees the car.
@@ -84,17 +84,21 @@ function tally() {
     b.firstChild.textContent = say(issue.title, ok ? { ...v, ...blood } : { ...v, up: sunAt(issue.hour)[1] }); b.lastChild.textContent = ok ? v.normal.status : say(issue.status, v);
   }
 }
+// An issue can borrow the speed of light, but it has to give it back.
+function lend(k) {
+  if (k) { state.lent ??= goal.k ?? state.k; goal.k = k; } else if (state.lent) { goal.k = state.lent; state.lent = null; }
+}
 function open(issue) {
   if (!state.issue) state.was = goal.hour ?? state.hour; // it will be this time again
   bike.off(); state.aside = false; state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue);
   ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.anchor?.[0] ?? issue.split ?? 0.5;
-  if (issue.k) goal.k = issue.k(light);
+  lend(issue.k?.(light));
   if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.look = [0, 0]; goal.camera = bike.camera(state.look); }
   for (const b of $('list').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.id === issue.id);
   if (innerWidth < 900) toggle(false);
 }
 function close() {
-  bike.off(); state.issue = null; $('note').hidden = true; $('caption').hidden = false; goal.hour = state.was; follow(true); label();
+  bike.off(); state.issue = null; $('note').hidden = true; $('caption').hidden = false; goal.hour = state.was; lend(); follow(true); label();
   for (const b of $('list').querySelectorAll('button')) b.removeAttribute('aria-current');
 }
 // Going slow lifts you up and lets it get dark, unless you have already said when it is.
@@ -112,7 +116,7 @@ function toggle(show = $('list').hidden) { $('list').hidden = !show; $('issues')
 function ship() {
   if (state.issue || bike.on || state.aside) close(); toggle(false); document.body.classList.add('deploying'); $('rollout').hidden = false;
   state.before = { hour: state.hour }; goal.hour = 15.7; goal.camera = { ...overlook(), ...(upright() ? { yaw: 6, pitch: -5 } : { yaw: -13, pitch: -2.5, fov: 62 }) };
-  deploy.start(Math.abs(state.k - 1) < 0.004 ? light.blood / light.c : state.k); $('rollback').focus({ preventScroll: true });
+  const k = goal.k ?? state.k; deploy.start(Math.abs(k - 1) < 0.004 ? light.blood / light.c : k); $('rollback').focus({ preventScroll: true });
 }
 function land() {
   deploy.stop(); document.body.classList.remove('deploying'); $('rollout').hidden = true; goal.camera = home(); goal.hour = state.before.hour; $('deploy').focus({ preventScroll: true });
@@ -163,16 +167,16 @@ function controls() {
   $('speed').addEventListener('input', (e) => {
     let k = fromSlider(+e.target.value); goal.k = null;
     for (const s of [1, light.blood / light.c]) if (Math.abs(toSlider(k) - toSlider(s)) < 7) k = s; // a little magnetism, 1/π as much on the right
-    state.k = k; follow(); label();
+    state.k = k; state.lent = null; follow(); label();
   });
   $('time').addEventListener('input', (e) => { goal.hour = null; state.timeless = false; state.hour = +e.target.value; label(); });
   for (const [name, k] of [['c', 1], ['c#', 2 ** (1 / 12)], ['Blood', light.blood / light.c], ...Slow.TICKS]) {
     const b = document.createElement('button'); b.textContent = name; b.dataset.name = name; b.tabIndex = -1; b.style.left = `${toSlider(k) / 10}%`;
     if (name === 'c') b.style.marginLeft = '-6px'; if (name === 'c#') b.style.marginLeft = '8px';
-    b.onclick = () => { goal.k = k; follow(); }; $('ticks').append(b);
+    b.onclick = () => { goal.k = k; state.lent = null; follow(); }; $('ticks').append(b);
   }
   $('cycle').onclick = () => {
-    if (bike.pedalling) bike.stop(); else { if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : 0); state.look = [0, 0]; goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; if (state.k * light.c > 60) goal.k = Slow.TICKS[0][1]; }
+    if (bike.pedalling) bike.stop(); else { state.lent = null; if (state.issue) close(); scene.furnish(); bike.start(still ? 120 : 0); state.look = [0, 0]; goal.camera = bike.camera(state.look); goal.split = upright() ? 0.4 : 0.3; if (state.k * light.c > 60) goal.k = Slow.TICKS[0][1]; }
     label();
   };
   $('off').onclick = () => { follow(true); label(); };
@@ -212,7 +216,7 @@ function ease(dt) { // glide everything towards where it was asked to go
   if (moved) label();
 }
 export function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; ease(dt); if (!still) state.t += dt;
+  const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; state.dt = dt; ease(dt); if (!still) state.t += dt;
   const moved = bike.on && !goal.camera ? bike.ride(dt, light, state.k, still) : [dt, dt]; if (!still) state.clocks = state.clocks.map((t, i) => t + moved[i]);
   if (bike.on) { (goal.camera ? goal : state).camera = bike.camera(state.look); if (still || Math.floor(state.t * 5) !== Math.floor((state.t - dt) * 5)) label(); }
   if (deploy.on) deploy.tick(dt);
@@ -233,7 +237,7 @@ function render() {
     both = a > 0 && b > 0; split = a ? 1 : b ? 0 : deploy.live() ? 0 : 1;
     // Eyes take a moment, which is most of the drama.
     const bright = Math.log(universes.reduce((x, u) => x + (u.suns ? daylight(u, sun, moon) : 0), 0) || daylight(universes[0], sun, moon));
-    dazzled = dazzled === null ? bright : dazzled + (bright - dazzled) * (bright > dazzled ? 0.05 : 0.016); gain = clamp(Math.exp((bright - dazzled) * 0.75), 0.004, 7);
+    dazzled = dazzled === null ? bright : dazzled + (bright - dazzled) * (1 - Math.exp(-state.dt * (bright > dazzled ? 3 : 1))); gain = clamp(Math.exp((bright - dazzled) * 0.75), 0.004, 7);
   } else dazzled = null;
   const go = bike.on && bike.effort > 0 && split < 1 ? bike.velocity(light, state.k) : null, dark = sun[1] < 0.02 || universes.every((u) => u.suns === 0);
   const clocks = state.clocks.map((t) => t + 5), flicks = state.flicks.map(([a, b, on]) => [a + 5, b + 5, on]);
