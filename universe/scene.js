@@ -3,7 +3,7 @@ import { makeSky } from './sky.js';
 import * as S from './shaders.js';
 import * as Land from './land.js';
 import { random } from './noise.js';
-import { CAR, WALL, SPOTS } from './props.js';
+import { CAR, WALL, SPOTS, pole } from './props.js';
 import { smooth, mix, clamp } from './gl.js';
 import { BEAM_FRAG, BEAM_OVER, lamps, onDuty, glowing } from './beam.js';
 import { SEEN, aberrate } from './relativity.js';
@@ -142,6 +142,10 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
     });
   }
 
+  const rod = pole(); parts.pole = { bounds: rod.bounds, indexCount: rod.index.length, indexOffset: 0, indexType: 'uint16', vao: vao(() => {
+    buffer(rod.vertices); attribute(0, 3, gl.FLOAT, false, 24, 0); attribute(1, 3, gl.BYTE, true, 24, 12); attribute(4, 1, gl.UNSIGNED_BYTE, true, 24, 15); attribute(2, 4, gl.UNSIGNED_BYTE, true, 24, 16); attribute(3, 2, gl.UNSIGNED_SHORT, true, 24, 20); buffer(rod.index, gl.ELEMENT_ARRAY_BUFFER);
+  }) };
+
   let stars = null, brightness = [];
   if (starsBin) {
     const u8 = new Uint8Array(starsBin), count = starsBin.byteLength / 8;
@@ -212,7 +216,7 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     const overlook = Math.hypot(s.eye[0], s.eye[1] - 61, s.eye[2]); // most of what is up there is not worth drawing from the far end of the cliff
     // Shadows only move when something does. Up close, that includes the butterfly.
-    const cast = [...dominant, ...centre, reach, overlook < 100, things.length, ...s.universes.map((u) => u.carStarts), reach < 5 ? s.time : 0].map((x) => typeof x === 'number' ? x.toFixed(4) : x).join();
+    const cast = [...dominant, ...centre, reach, overlook < 100, things.length, ...s.universes.flatMap((u) => [u.carStarts, u.metre]), reach < 5 ? s.time : 0].map((x) => typeof x === 'number' ? x.toFixed(4) : x).join();
     if (cast !== shadowKey) {
       shadowKey = cast;
       const from = G.add(centre, G.scale(dominant, 80));
@@ -234,7 +238,7 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
     // Whether a part is in view at all, for someone moving at v, and more than a pixel across.
     const inView = (p, v) => {
       const { min, max } = parts[p.part].bounds, m = p.model, mid = min.map((a, i) => (a + max[i]) / 2), at = [0, 1, 2].map((i) => m[i] * mid[0] + m[4 + i] * mid[1] + m[8 + i] * mid[2] + m[12 + i] - s.eye[i]);
-      const r = Math.hypot(...max.map((a, i) => a - min[i])) / 2, d = Math.hypot(...at); if (d < r * 1.5) return true;
+      const r = Math.hypot(...max.map((a, i) => (a - min[i]) * Math.hypot(m[i * 4], m[i * 4 + 1], m[i * 4 + 2]))) / 2, d = Math.hypot(...at); if (d < r * 1.5) return true;
       return r / d > s.fov / s.h && Math.acos(clamp(G.dot(aberrate(at.map((x) => x / d), v), ahead), -1, 1)) < corner + Math.asin(r / d) * 3;
     };
     const screen = phone.uniforms(s.universes, s.hour ?? 12, s.dark, 0.148 / Math.hypot(...G.sub(s.eye, SPOTS.phone)) * s.h / (2 * Math.tan(s.fov / 2)));

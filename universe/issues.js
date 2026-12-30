@@ -171,4 +171,11 @@ export const issues = [
     why: ({ fast }) => fast ? 'They’re all still there. You just can’t see them from here.' : 'Every star is brighter, like the Sun. There’s also a lot more air in the way.',
     status: ({ fast }) => fast ? 'Can’t reproduce during the day' : 'Blocked by air',
   },
+  {
+    id: 'metre', late: true, official: true, camera: { x: 0.6, y: 61.4, z: -2.7, target: [1.525, 60.85, -6.4], fov: 40, limit: [30, 16] }, hour: 11.2, anchor: [0.62, 0.5],
+    title: 'The speed of light hasn’t changed',
+    label: 'Metres a second', numbers: ({ light, before, after }) => [before, after].map((u) => Math.round(u.c / light.metre(u.c)).toLocaleString('en-US')),
+    why: ({ fast }) => `The metre is defined as how far light goes in 1/299,792,458 of a second. Light goes ${fast ? 'further' : 'less far'} now, so the metre got ${fast ? 'longer' : 'shorter'}. It comes out the same.`,
+    status: 'Works as defined',
+  },
 ];

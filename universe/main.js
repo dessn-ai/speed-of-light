@@ -51,8 +51,8 @@ let tallied = null, plus = 0;
 function label() {
   const c = light.c * state.k, name = named(state.k);
   $('nameA').textContent = `c${plus ? '++' : ''}`; $('speedA').textContent = `${grouped(light.c + plus)} m/s`;
-  $('nameB').textContent = name; $('speedB').textContent = c < 1e6 ? Slow.speed(state.k) : `${grouped(c)} m/s`;
-  $('speedOut').textContent = state.k < 0.01 ? Slow.speed(state.k) : times(state.k); document.body.classList.toggle('slow', state.k < Slow.MOCKED); document.body.classList.toggle('riding', bike.on);
+  $('nameB').textContent = name; $('speedB').textContent = state.issue?.official ? `${grouped(c / light.metre(c))} m/s` : c < 1e6 ? Slow.speed(state.k) : `${grouped(c)} m/s`;
+  $('speedOut').textContent = state.issue?.official ? times(c / light.metre(c) / light.c) : state.k < 0.01 ? Slow.speed(state.k) : times(state.k); document.body.classList.toggle('slow', state.k < Slow.MOCKED); document.body.classList.toggle('riding', bike.on);
   $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? 'Go again' : 'Keep going' : 'Cycle'; $('cycle').lastChild.hidden = bike.on; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
   const same = name === 'c';
   const news = state.k < Slow.MOCKED && !bike.on && Firework.news(state.bangs, state.clocks[1], eye(), c).now;
@@ -284,8 +284,8 @@ function render() {
   let universes = [baseU ??= light.at(light.c), universeAt(deploy.on ? deploy.k : state.k)], split = state.split, both = false, gain = 1;
   if (deploy.on) {
     // The ground is on whichever version is live. The sunlight is on whichever version it left with.
-    const here = universes[deploy.live() ? 1 : 0], [a, b] = deploy.suns(), { goldEdge, wavelength, headlights, carStarts, battery, phone } = here;
-    universes = universes.map((u, i) => ({ ...u, goldEdge, wavelength, headlights, carStarts, battery, phone, starsFade: 0, suns: [a, b][i] }));
+    const here = universes[deploy.live() ? 1 : 0], [a, b] = deploy.suns(), { goldEdge, wavelength, headlights, carStarts, battery, phone, metre } = here;
+    universes = universes.map((u, i) => ({ ...u, goldEdge, wavelength, headlights, carStarts, battery, phone, metre, starsFade: 0, suns: [a, b][i] }));
     both = a > 0 && b > 0; split = a ? 1 : b ? 0 : deploy.live() ? 0 : 1;
     // Eyes take a moment, which is most of the drama.
     const bright = Math.log(universes.reduce((x, u) => x + (u.suns ? daylight(u, sun, moon) : 0), 0) || daylight(universes[0], sun, moon));

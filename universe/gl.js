@@ -171,5 +171,5 @@ export function place([x, y, z], ry = 0, s = 1, rx = 0, rz = 0) {
     -cy * sz + sy * sx * cz, cx * cz, sy * sz + cy * sx * cz,
     sy * cx, -sx, cy * cx,
   ];
-  return new Float32Array([m[0] * s, m[1] * s, m[2] * s, 0, m[3] * s, m[4] * s, m[5] * s, 0, m[6] * s, m[7] * s, m[8] * s, 0, x, y, z, 1]);
+  const [a, b, c] = s.length ? s : [s, s, s]; return new Float32Array([m[0] * a, m[1] * a, m[2] * a, 0, m[3] * b, m[4] * b, m[5] * b, 0, m[6] * c, m[7] * c, m[8] * c, 0, x, y, z, 1]);
 }

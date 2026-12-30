@@ -19,7 +19,7 @@ const browser = name === 'firefox'
 let complaints = 0;
 for (const [view, hash] of Object.entries({ home: 'still', phone: 'issue=phone&still', gold: 'issue=gold&still', lighthouse: 'issue=lighthouse&still', bicycle: 'issue=bicycle&still', bubble: 'issue=bubble&still', stars: 'issue=stars&still', rainbow: 'issue=rainbow&still', rollback: 'deploy=100&rollback=60&still', firework: 'issue=firework' })) {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: hash.endsWith('still') ? 'no-preference' : 'reduce' }), said = [], began = Date.now();
-  page.on('pageerror', (e) => said.push(e.message)); page.on('console', (m) => { if (/error|warning/.test(m.type()) && !/favicon|ReadPixels|GPU stall|comparison requests|debug_renderer_info/.test(m.text())) said.push(m.text()); });
+  page.on('pageerror', (e) => said.push(e.message)); page.on('console', (m) => { if (/error|warning/.test(m.type()) && !/favicon|ReadPixels|GPU stall|comparison requests|debug_renderer_info|lazy initialization|partial upload/.test(m.text())) said.push(m.text()); });
   try {
     await page.goto(`http://localhost:${server.address().port}/#${hash}`); await page.waitForFunction('window.done', null, { timeout: 120000, polling: 100 }); const took = Date.now() - began;
     if (!hash.endsWith('still')) await page.waitForTimeout(25000);

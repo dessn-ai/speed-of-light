@@ -6,6 +6,7 @@ import { TURN, LAMP, glowing } from './beam.js';
 const [LX, , LZ] = LIGHTHOUSE, ROCK = height(LX, LZ) - 0.3;
 export const WALL = [-4.62, 60, -3.3], TOP = 60.746;
 export const CAR = { at: [4.7, 60, -8.4], turn: 0.42 };
+export const POLES = [[1.05, 59.98, -6.4], [2.0, 59.98, -6.4]];
 export const SPOTS = { radio: [-2.62, TOP, -3.36], thermometer: [-2.02, TOP, -3.38], butterfly: [-1.5, TOP, -3.23], bubbles: [-1.06, TOP, -3.36], ring: [-0.74, TOP, -3.24], mug: [-0.36, TOP, -3.32], phone: [-0.373, TOP, -3.2438] };
 export const AIR = 20; // °C, and it is not going to change
 
@@ -70,6 +71,8 @@ export function props(universes, { time, dark, parts, clocks = [time, time], eye
   const wing = 0.42 + 0.34 * Math.sin(time * 0.9) * Math.sin(time * 0.37);
   add('butterfly_body', M.fly);
   for (const [p, way] of [['butterfly_left', -1], ['butterfly_right', 1]]) add(p, hinged(M.fly, parts[p]?.pivot ?? [0, 0, 0], 0, way * wing), { bothSides: true });
+  // One metre long, by definition. Which one is a matter of when you ask.
+  universes.forEach((u, only) => POLES.forEach((at) => add('pole', place(at, 0, [1, Math.max(u.metre, 1e-4), 1]), { only, twin: 'pole' })));
   add('radio', M.radio); add('mug', M.mug); add('phone', M.phone); add('phone_screen', M.phone, { noShadow: true });
   add('bubble_pot', M.bubbles); add('bubble_wand', M.bubbles);
   add('bench', M.bench);
@@ -87,9 +90,19 @@ export function bubbles(time) {
   return out;
 }
 
+// Ten bands to the metre, on both sides. Same layout as everything in world.bin.
+export function pole() {
+  const SIDES = 14, BANDS = 10, R = 0.02, data = new DataView(new ArrayBuffer((BANDS * 2 * (SIDES + 1) + SIDES + 2) * 24)), index = []; let n = 0;
+  const put = (x, y, z, nx, ny, nz, red) => { const o = n * 24; [x, y, z].forEach((v, i) => data.setFloat32(o + i * 4, v, true)); [nx, ny, nz].forEach((v, i) => data.setInt8(o + 12 + i, Math.round(v * 127))); data.setUint8(o + 15, 255); (red ? [196, 40, 32] : [226, 224, 216]).forEach((v, i) => data.setUint8(o + 16 + i, v)); data.setUint8(o + 19, 12); return n++; };
+  const round = (f) => { for (let i = 0; i <= SIDES; i++) { const a = 2 * Math.PI * i / SIDES; f(Math.cos(a), Math.sin(a), i); } };
+  for (let b = 0; b < BANDS; b++) { const at = n; for (const y of [b, b + 1]) round((x, z) => put(x * R, y / BANDS, z * R, x, 0, z, b % 2 === 1)); for (let i = 0; i < SIDES; i++) { const p = at + i, q = p + SIDES + 1; index.push(p, q, p + 1, p + 1, q, q + 1); } }
+  const top = put(0, 1, 0, 0, 1, 0, true); round((x, z, i) => { put(x * R, 1, z * R, 0, 1, 0, true); if (i) index.push(top, n - 1, n - 2); });
+  return { vertices: data.buffer, index: new Uint16Array(index), bounds: { min: [-R, 0, -R], max: [R, 1, R] } };
+}
+
 // Things you can point at: which issue they are about, where they are and how big, in metres.
 export const POINTS = [
-  { id: 'car', at: [4.6, 60.75, -8.3], size: 1.5 }, { id: 'radio', at: [-2.61, 60.81, -3.36], size: 0.11 }, { id: 'mercury', at: [-2.02, 60.86, -3.38], size: 0.11 },
+  { id: 'car', at: [4.6, 60.75, -8.3], size: 1.5 }, ...POLES.map(([x, y, z]) => ({ id: 'metre', at: [x, 60.7, z], size: 0.35 })), { id: 'radio', at: [-2.61, 60.81, -3.36], size: 0.11 }, { id: 'mercury', at: [-2.02, 60.86, -3.38], size: 0.11 },
   { id: 'butterfly', at: [-1.5, 60.76, -3.23], size: 0.07 }, { id: 'bubble', at: WAND, size: 0.07 }, { id: 'gold', at: [-0.74, 60.78, -3.24], size: 0.05 }, { id: 'phone', at: [-0.375, 60.78, -3.25], size: 0.08 },
   { id: 'lighthouse', at: [LAMP[0], LAMP[1] - 8, LAMP[2]], size: 9 }, { id: 'mountains', at: [12500, 1500, -27000], size: 3200 },
 ];
