@@ -28,7 +28,7 @@ export function makeDeploy(light, $) {
     }
     if (a && d.t >= d.rollback + Math.max(old(), wait() < 7200 ? wait() : 0)) return `The Sun is back. ${out >= 1 ? `It was out for ${clock(out)}. ` : ''}We’re calling this a success.`;
     if (a && b) return 'Rolled back. Nobody has told the light.';
-    if (b) return `Rolled back. ${light.at(c()).carStarts ? '' : 'The car starts. '}The Sun hasn’t heard yet.`;
+    if (b) return `Rolled back. ${light.at(c()).carStarts ? '' : 'The car starts. '}The sunlight hasn’t heard yet.`;
     if (a) return 'Rolled back. Some of the new sunlight is still on its way.';
     return d.t < wait() ? 'You are out of sunlight. There is some of each kind on its way.' : 'The last of the new sunlight has landed. The old sunlight is still on its way.';
   }

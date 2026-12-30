@@ -31,6 +31,7 @@ const ahead = () => [0, upright() ? state.issue ? -11 : -5 : 0]; // where to loo
 function framing(issue) {
   const { target: fixed, aim, wide: wider = 1, limit, ...rest } = issue.camera, cam = { ...HOME, ...rest }, tall = upright(), target = fixed ?? (tall || sideways() ? aim : null);
   if (tall) cam.fov *= wider;
+  if (tall && issue.sun) cam.yaw = sunward(issue);
   const t = Math.tan(cam.fov * wide() * DEG / 2), top = $('note').getBoundingClientRect().top || innerHeight * 0.55; // on a phone, use whatever the note has left us
   const anchor = tall ? [0.5, clamp((108 + top) / 2 / innerHeight, 0.18, 0.5)] : sideways() ? [0.68, 0.46] : issue.anchor ?? [0.5, 0.5], lift = Math.atan((1 - anchor[1] * 2) * t) / DEG;
   if (!target) return tall ? { ...cam, pitch: cam.pitch - lift } : cam;
@@ -39,6 +40,9 @@ function framing(issue) {
   cam.pitch = Math.atan2(dy, Math.hypot(dx, dz)) / DEG - lift;
   return cam;
 }
+// Some things are only worth comparing if the seam goes through the Sun.
+const sunward = (issue) => { const s = sunAt(issue.hour); return Math.atan2(s[0], -s[2]) / DEG; };
+const noon = (issue) => 0.5 + Math.tan((sunward(issue) - issue.camera.yaw) * DEG) / Math.tan(issue.camera.fov * wide() * DEG / 2) * innerHeight / innerWidth / 2;
 const goal = { k: null, hour: null, split: null, camera: null };
 
 function named(k) {
@@ -55,9 +59,9 @@ function label() {
   $('nameB').textContent = name; $('speedB').textContent = state.issue?.official ? `${grouped(c / light.metre(c))} m/s` : c < 1e6 ? Slow.speed(state.k) : `${grouped(c)} m/s`;
   $('speedOut').textContent = state.issue?.official ? times(c / light.metre(c) / light.c) : state.k < 0.01 ? Slow.speed(state.k) : times(state.k); document.body.classList.toggle('slow', state.k < Slow.MOCKED); document.body.classList.toggle('riding', bike.on);
   $('cycle').firstChild.textContent = bike.pedalling ? 'Stop pedalling' : bike.on ? bike.arrived ? 'Go again' : 'Keep going' : 'Cycle'; $('cycle').lastChild.hidden = bike.on; $('off').hidden = !!state.issue || !(bike.on || state.aside); $('off').textContent = bike.on ? 'Get off' : 'Go back up'; $('headlights').setAttribute('aria-pressed', lit());
-  const same = name === 'c';
+  const same = name === 'c'; $('nameB').classList.toggle('source', name === 'Blood'); $('nameB').title = name === 'Blood' ? 'See what we changed' : '';
   const news = state.k < Slow.MOCKED && !bike.on && Firework.news(state.bangs, state.clocks[1], eye(), c).now;
-  $('caption').textContent = scene && !scene.parts.car_body ? 'The car hasn’t arrived yet.' : news ? Firework.caption(news) : bike.on ? Slow.rideCaption(bike, light, state.k) : same ? 'Same place, same weather, same time, same light.' : named(state.k) === 'Blood' ? `On the right, the speed of light has been rewritten in Blood, a programming language. It left out a π. It’s now ${times(state.k)} faster.` : `Same place, same weather, same time. The light on the right is ${times(Math.max(state.k, 1 / state.k))} ${state.k > 1 ? 'faster' : 'slower'}.${state.k < Slow.MOCKED ? ' Air and atoms are mocked below 0.4×.' : ''}`;
+  $('caption').textContent = scene && !scene.parts.car_body ? 'The car hasn’t arrived yet.' : news ? Firework.caption(news) : bike.on ? Slow.rideCaption(bike, light, state.k) : same ? 'Same place, same weather, same time, same light.' : named(state.k) === 'Blood' ? `On the right, the speed of light has been rewritten in Blood, a programming language. It left out a π. It’s now ${times(state.k)} faster.` : `Same place, same weather, same time. The light on the right is ${times(Math.max(state.k, 1 / state.k))} ${state.k > 1 ? 'faster' : 'slower'}.${state.k < Slow.MOCKED ? ` Air and atoms are ${state.k < 0.02 ? '' : 'partly '}mocked.` : ''}`;
   const h = ((state.hour % 24) + 24) % 24, m = Math.floor(h * 60 + 0.5) % 1440;
   $('timeOut').textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   $('seam').style.left = `${state.split * 100}%`; $('seam').setAttribute('aria-valuenow', Math.round(state.split * 100));
@@ -102,9 +106,9 @@ function lend(k) {
   if (k) { state.lent ??= goal.k ?? state.k; goal.k = k; } else if (state.lent) { goal.k = state.lent; state.lent = null; }
 }
 function open(issue) {
-  if (!state.issue) state.was = goal.hour ?? state.hour; // it will be this time again
+  if (!state.issue) { state.was = goal.hour ?? state.hour; state.seam = goal.split ?? state.split; } // it will be this time again
   bike.off(); state.aside = false; state.issue = issue; $('note').hidden = false; $('caption').hidden = true; tell(issue); for (const e of $('note').querySelectorAll('dl, small')) e.ariaLive = issue.ticks ? 'off' : null; // nobody wants a clock read out to them every second
-  ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : sideways() ? issue.ride ? 0.44 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
+  ceiling = SHARPEST; goal.camera = framing(issue); goal.hour = issue.hour; goal.split = upright() ? 0.5 : issue.sun ? clamp(noon(issue), 0.1, 0.9) : sideways() ? issue.ride ? 0.44 : 0.68 : issue.anchor?.[0] ?? issue.split ?? 0.5;
   lend(issue.k?.(light));
   hush(); if (issue.fire) { state.fired = 0; setTimeout(() => { if (state.issue === issue) celebrate(); }, still ? 0 : 900); }
   if (issue.ride) { scene.furnish(); bike.start(issue.ride); state.look = ahead(); goal.camera = bike.camera(state.look); }
@@ -114,7 +118,7 @@ function open(issue) {
 function close() {
   if (state.issue?.fire) hush();
   Radio.hear();
-  bike.off(); state.issue = null; $('note').hidden = true; $('caption').hidden = false; goal.hour = state.was; lend(); follow(true); label();
+  bike.off(); state.issue = null; $('note').hidden = true; $('caption').hidden = false; goal.hour = state.was; goal.split = state.seam ?? 0.5; lend(); follow(true); label();
   for (const b of $('list').querySelectorAll('button')) b.removeAttribute('aria-current');
 }
 // Going slow lifts you up and lets it get dark, unless you have already said when it is.
@@ -240,6 +244,7 @@ function controls() {
     if (!bike.on && !state.issue) { state.aside = true; goal.camera = { ...Slow.LAMPLIGHT }; goal.split = upright() ? 0.4 : 0.28; if (sunAt(state.hour)[1] > 0) goal.hour = Slow.DUSK; } label();
   };
   $('nameA').onclick = () => { $('nameA').textContent = 'c++'; setTimeout(() => { plus++; label(); }, 1100); }; // increments c, returns the old value
+  $('nameB').onclick = () => { if (named(state.k) === 'Blood') window.open('https://github.com/dessn-ai/speed-of-light/blob/main/vacuum.blood#L14-L21', '_blank', 'noopener'); }; // see for yourself
   $('issues').onclick = () => toggle(); $('deploy').onclick = ship; $('leave').onclick = land;
   $('note').querySelector('.back').onclick = close;
   $('assign').onclick = async () => { // each card has a page of its own, because the bit after a # never reaches whoever draws the preview
@@ -269,7 +274,7 @@ function pace(dt) {
 function ease(dt) { // glide everything towards where it was asked to go
   const f = still ? 1 : 1 - Math.exp(-dt * 3.4); let moved = false;
   for (const key of ['k', 'hour', 'split']) if (goal[key] !== null) {
-    const g = goal[key], d = g - state[key]; state[key] = Math.abs(d) < 1e-3 ? g : key === 'k' ? state.k * (g / state.k) ** f : state[key] + d * f; if (state[key] === g) goal[key] = null; moved = true;
+    const g = goal[key], d = g - state[key]; state[key] = (key === 'k' ? Math.abs(Math.log(g / state.k)) < 4e-3 : Math.abs(d) < 1e-3) ? g : key === 'k' ? state.k * (g / state.k) ** f : state[key] + d * f; if (state[key] === g) goal[key] = null; moved = true;
   }
   if (goal.camera) {
     let far = 0; for (const key of ['x', 'y', 'z', 'yaw', 'pitch', 'fov', 'near']) { const d = goal.camera[key] - state.camera[key]; far = Math.max(far, Math.abs(d)); state.camera[key] += d * f; }

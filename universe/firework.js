@@ -34,7 +34,7 @@ vec3 flash(vec3 p, int i, int u, out vec3 l) {
   vec3 q = p - uBang[i]; float r2 = dot(q, q), r = sqrt(r2), t = uClock[u] - (u == 0 ? uBangAt[i].x : uBangAt[i].y) - (r + distance(p, uCam)) / uC[u]; l = -q / r;
   if (t < 0.0 || t > 4.0) return vec3(0);
   vec3 stars_ = 0.36 * mix(uBangHue[i], vec3(0.6), max(0.08, uBangMix[u] * exp(-1.6 * t))) * exp(-0.5 * t) * ramp(${(BURN + 0.6).toFixed(1)}, ${(BURN - 0.9).toFixed(1)}, t);
-  return uBangE[u] * ramp(0.0, 0.05, t) * (vec3(1.0, 0.93, 0.80) * 20.0 * exp(-t * 9.0) + stars_) / (r2 + 400.0);
+  return uBangE[u] * ramp(0.0, 0.05, t) * (vec3(1.0, 0.93, 0.80) * 9.0 * exp(-t * 9.0) + stars_) / (r2 + 400.0);
 }
 `;
 

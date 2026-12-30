@@ -24,7 +24,7 @@ const second = (s) => { const n = Math.round(s); return s < 1.05 && s > 0.95 ? `
 
 const bend = (light, c) => { const d = light.beamBend(0.1, 1, c); return `${d < 0.01 ? d.toFixed(5) : d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString('en-US')}°/km`; };
 const share = (v) => `${v < 1e-3 ? v.toFixed(7) : v.toFixed(v > 0.99 ? 4 : 2)}\u00a0c`, brief = (t) => t < 1e-3 ? t.toFixed(6) : t < 10 ? t.toFixed(1) : Math.round(t).toLocaleString('en-US');
-const cycling = (light, c, effort) => { const v = light.cycling(effort < 0.05 ? 0 : effort, c) * 100; if (!v) return '0%'; return `${v < 0.1 ? v.toFixed(6) : v.toFixed(v > 90 ? 1 : 0)}%`; };
+const cycling = (light, c, effort) => { const v = light.cycling(effort < 0.05 ? 0 : effort, c) * 100; if (!v) return '0%'; return `${v < 0.1 ? v.toFixed(6) : v.toFixed(v > 90 ? 1 : 0)}%\u00a0c`; };
 
 // Metres a second, a kilometre from a lamp that turns every ten seconds.
 const SWEEP = 1000 * 2 * Math.PI / 10;
@@ -73,7 +73,7 @@ export const issues = [
     status: 'Working as intended',
   },
   {
-    id: 'butterfly', camera: { x: -1.47, y: 61.02, z: -2.98, target: [-1.5, 60.755, -3.23], fov: 24, near: 0.03, limit: [40, 20] }, hour: 13.1, anchor: [0.62, 0.46],
+    id: 'butterfly', camera: { x: -1.47, y: 61.02, z: -2.98, target: [-1.5, 60.755, -3.23], fov: 19, near: 0.03, limit: [40, 20] }, hour: 13.1, anchor: [0.62, 0.46],
     title: ({ after }) => { const h = hue(460 / after.wavelength); return `The butterfly is ${h === 'ultraviolet' || h === 'infrared' ? 'brown' : h === 'blue' ? 'a slightly different blue' : h}`; },
     label: 'Wings reflect', numbers: ({ after }) => ['Blue', capital(hue(460 / after.wavelength))],
     why: () => 'There’s no blue pigment in a morpho. Its wings are covered in tiny ridges, spaced to reflect blue light. The light changed size. The ridges didn’t.',
@@ -103,7 +103,7 @@ export const issues = [
   {
     id: 'bicycle', late: true, camera: {}, hour: 16.4, split: 0.36, k: (light) => 9 / light.c, ride: 70,
     title: ({ ride }) => ride.arrived ? 'The clocks disagree' : ride.on && ride.effort < 1 ? 'The lighthouse is back to its usual size' : 'The lighthouse looks smaller',
-    label: ({ ride }) => ride.arrived ? 'Your watch' : 'Speed limit reached', other: ({ ride }) => ride.arrived ? 'Clocks along the road' : null,
+    label: ({ ride }) => ride.arrived ? 'Your watch' : 'Pedalling gets you to', other: ({ ride }) => ride.arrived ? 'Clocks along the road' : null,
     numbers: ({ light, before, after, ride }) => ride.arrived ? reading(ride) : [cycling(light, before.c, ride.effort), cycling(light, after.c, ride.effort)],
     why: ({ light, after, ride }) => {
       const v = light.cycling(ride.effort, after.c), D = (1 + v) / Math.sqrt(1 - v * v);
@@ -114,7 +114,7 @@ export const issues = [
     status: ({ ride }) => ride.arrived ? 'Both correct' : ride.on && ride.effort < 1 ? 'Resolved' : 'Slow down',
   },
   {
-    id: 'sunset', camera: { yaw: -4, pitch: 1.5, fov: 40 }, hour: 17.44, split: 0.42,
+    id: 'sunset', sun: true, camera: { yaw: -4, pitch: 1.5, fov: 40 }, hour: 17.44,
     title: ({ up, light, before, after }) => { const r = light.arrives(up, air(light, after)) / light.arrives(up, before.c); return r > 1 ? 'Sunset is too bright' : r < 0.02 ? 'The Sun fades before it sets' : 'Sunset is too dark'; },
     label: 'Sun reaching you', numbers: ({ up, light, before, after }) => [percent(light.arrives(up, before.c)), percent(light.arrives(up, air(light, after)))],
     why: ({ fast, after }) => fast ? `The Sun itself is ${pi(1 / after.glow)} times dimmer. But the air used to keep most of a sunset for itself, starting with the blue. Now it lets it through.` : 'The air is so good at scattering now that the Sun fades out some way above the horizon. It’s still up. You just can’t have it.',

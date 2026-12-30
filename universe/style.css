@@ -33,7 +33,7 @@ body:not(.ready) :is(#seam, header, footer) { opacity: 0; }
 .side b { display: block; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
 .side span { font-size: 15px; color: rgb(255 255 255 / .92); }
 .before { right: 40px; text-align: right; } .before b { pointer-events: auto; cursor: default; }
-.after { left: 40px; }
+.after { left: 40px; } .source { pointer-events: auto; cursor: pointer; } .source:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 
 body::before { content: ''; position: fixed; z-index: 1; inset: 0 0 auto; height: 170px; background: linear-gradient(rgb(6 10 18 / .30), transparent); pointer-events: none; }
 header { z-index: 3; position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: max(20px, env(safe-area-inset-top)) 24px 0; pointer-events: none; text-shadow: 0 1px 10px rgb(0 0 0 / .35); }
@@ -116,7 +116,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   .grip { top: 46%; } .slow:not(.riding) .grip { top: 30%; } body:has(#note:not([hidden])) .grip { top: 16.5%; } /* and out from under the note */
   .slow:not(.riding):has(#note:not([hidden])) .grip { top: 16%; }
   .ticks [data-name=Car], .ticks [data-name=Orbit] { display: none; }
-  .hands { gap: 8px; margin-bottom: 10px; } .slow .hands { margin-bottom: 16px; } .slow:has(#off:not([hidden])) .hands i { display: none; }
+  .hands { gap: 7px; margin-bottom: 10px; } .hands button { padding: 7px 11px 8px; } .slow .hands { margin-bottom: 16px; } .slow:has(#off:not([hidden])) .hands i { display: none; }
   #caption { margin-bottom: 10px; }
   #note { left: 12px; right: 12px; width: auto; bottom: 128px; padding: 14px 16px; }
   .slow #note { bottom: 176px; }
@@ -140,5 +140,5 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   #note { bottom: 92px; padding: 10px 14px; } .slow #note { bottom: 132px; } .slow .hands { margin-bottom: 8px; }
   #note h2 { font-size: 17px; } #note .back { top: 11px; right: 14px; } #note dl { margin: 5px 0 4px; } #note dt { font-size: 12px; } #note dd { font-size: 17px; line-height: 1.25; } #note p { font-size: 13px; line-height: 1.36; } #note footer { margin-top: 6px; }
 }
-@media (max-width: 398px) { .hands i { display: none; } }
+@media (max-width: 398px) { .hands i { display: none; } .hands { gap: 5px; } .hands button { padding: 7px 9px 8px; font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
