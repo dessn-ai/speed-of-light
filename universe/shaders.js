@@ -344,6 +344,12 @@ void main() {
     float D = exp(-(1.0 - hn * hn) / (hn * hn) / s2) / (PI * s2), f = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
     L += E * (f * D / (4.0 * pow(hn, 4.0) * max(nv, 0.05)) + (deep + 0.02) / PI * max(l.y, 0.02));
   }
+  for (int i = 0; i < 8; i++) {              // and anything going off above it
+    if (i >= uBangs) break; vec3 l, E = flash(vPos, i, u, l); if (E.r + E.g + E.b <= 0.0) continue;
+    vec3 h = normalize(l + v); float hn = max(dot(h, n), 0.05), s2 = rough2 + 0.012;
+    float D = exp(-(1.0 - hn * hn) / (hn * hn) / s2) / (PI * s2), f = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+    L += E * (f * D / (4.0 * pow(hn, 4.0) * max(nv, 0.05)) + (deep + 0.006) / PI * max(l.y, 0.02));
+  }
   o = vec4(shifted(plain(through(L, vPos, u)), -v), 1.0);
 }`;
 

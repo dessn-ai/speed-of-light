@@ -18,6 +18,7 @@ const stars = (scene, u) => scene ? (Math.round(scene.starsTo(6 - u.starsFade - 
 const pi = (n) => Math.abs(n - Math.PI) < 0.02 ? 'π' : n < 10 ? n.toFixed(1) : Math.round(n);
 
 const bend = (light, c) => { const d = light.beamBend(0.1, 1, c); return `${d < 0.01 ? d.toFixed(5) : d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString('en-US')}°/km`; };
+const share = (v) => `${v < 1e-3 ? v.toFixed(7) : v.toFixed(v > 0.99 ? 4 : 2)}\u00a0c`, brief = (t) => t < 1e-3 ? t.toFixed(6) : t < 10 ? t.toFixed(1) : Math.round(t).toLocaleString('en-US');
 const cycling = (light, c, effort) => { const v = light.cycling(effort < 0.05 ? 0 : effort, c) * 100; if (!v) return '0%'; return `${v < 0.1 ? v.toFixed(6) : v.toFixed(v > 90 ? 1 : 0)}%`; };
 
 // Metres a second, a kilometre from a lamp that turns every ten seconds.
@@ -58,6 +59,13 @@ export const issues = [
     label: 'Beam turns by', numbers: ({ light, before, after }) => [bend(light, before.c), bend(light, after.c)],
     why: ({ k, after }) => after.c > 1e6 ? 'The lamp has turned a little by the time its light gets anywhere. It always has. You’d need slower light to notice.' : `The lamp turns like it always did. At ${speed(k)} its light is still on the way out, so you’re looking at where it was pointing when it left.`,
     status: 'Always was',
+  },
+  {
+    id: 'firework', late: true, fire: true, camera: { ...CRANE, aim: LAMP, wide: 0.86 }, hour: DUSK, split: 0.5, k: (light) => 60 / light.c,
+    title: ({ after, seen }) => after.c > 1e6 ? 'The firework is on time' : seen ? `The ${seen.name} firework is every colour` : 'The firework is late',
+    label: ({ after, seen }) => seen && after.c < 1e6 ? 'Its stars set off at' : 'Light gets here in', numbers: ({ light, before, after, seen }) => [before, after].map((u) => seen && after.c < 1e6 ? share(light.cycling(150, u.c)) : `${brief(light.latency(620, u.c))}\u00a0s`),
+    why: ({ after, seen }) => after.c > 1e6 ? 'It looks the same on both sides, and it happens when you press the button.' : seen ? `Every star in it burns the same ${seen.name}. The ones coming at you look bluer, and some leave the visible range altogether. They calm down as they slow down.` : 'It went off on both sides at once. You’ll hear it first, because we mocked the air, and the mock still carries sound at 343\u00a0m/s. That shouldn’t be possible.',
+    status: ({ after, seen }) => after.c > 1e6 ? 'Nothing to see here' : seen ? `It was ${seen.name} when it left` : 'In transit',
   },
   {
     id: 'gold', camera: { x: -0.735, y: 60.93, z: -3.02, target: [-0.74, 60.774, -3.24], fov: 17, near: 0.03, limit: [40, 16] }, hour: 13.6, anchor: [0.62, 0.47],

@@ -1,6 +1,7 @@
 // Light on its way somewhere. A lighthouse, two headlights, and the time it takes.
 import { place, mix, smooth } from './gl.js';
 import { LIGHTHOUSE, height } from './land.js';
+import { FLASHES, flashes } from './firework.js';
 
 // Two beams, one turn every ten seconds, twenty million candela. There is one like it in Brittany.
 export const TURN = 2 * Math.PI / 10, ARMS = 2, CANDELA = 20e6;
@@ -24,11 +25,11 @@ export const onDuty = (sunElevation) => smooth(1.5, -1.5, sunElevation * 57.2958
 export const glowing = (flicks, u, t) => flicks.reduce((on, f) => t > f[u] ? on + ((f[2] ? 1 : 0) - on) * (1 - Math.exp(-(t - f[u]) * 14)) : on, 0);
 
 // Uniforms every lit shader needs. `flicks` are [when on the left, when on the right, on], oldest first.
-export function lamps({ universes, pre, duty, dark, flicks = [], car, wall }) {
+export function lamps({ universes, pre, duty, dark, flicks = [], bangs, car, wall }) {
   const four = new Float32Array(12); for (let i = 0; i < 4; i++) four.set([-1e9, -1e9, 0], i * 3);
   flicks.slice(-4).forEach(([a, b, on], i, all) => four.set([a, b, on ? 1 : 0], (4 - all.length + i) * 3));
   return {
-    uScreen: pre.map((p) => 4 / LUX * p), uLampAt: LAMP, uLampTurn: TURN, uLampE: pre.map((p, i) => CANDELA / LUX * p * duty * universes[i].glow), uHeadE: pre.map((p) => dark ? 1500 / LUX * p : 0), uFlicks: four, uWall: [wall[0] - 4.51, wall[0] + 4.51, wall[2], 60.75], ...headlights(car.at, car.turn),
+    uScreen: pre.map((p) => 4 / LUX * p), uLampAt: LAMP, uLampTurn: TURN, uLampE: pre.map((p, i) => CANDELA / LUX * p * duty * universes[i].glow), uHeadE: pre.map((p) => dark ? 1500 / LUX * p : 0), uFlicks: four, uWall: [wall[0] - 4.51, wall[0] + 4.51, wall[2], 60.75], ...headlights(car.at, car.turn), ...flashes(bangs, pre, universes),
   };
 }
 
@@ -70,11 +71,13 @@ vec3 headlight(vec3 p, int i, int u, out vec3 l) {
   float beam = exp(-0.5 * (up * up + side * side)) + 0.10 * exp(-3.0 * (1.0 - ahead)) * ramp(0.05, 0.4, ahead);
   return FILAMENT * uHeadE[u] * pow(vec3(uLamp[u]), vec3(0.91, 1.05, 1.23)) * beam * (1.0 - shade) * lit(uClock[u] - lateness(p, uHeadlight[i], u), u) / (r2 + 0.02);
 }
+` + FLASHES + `
 // Diffuse light from every lamp anyone has switched on. thin: how much gets through from behind.
 vec3 lamplight(vec3 p, vec3 n, float thin, int u) {
   vec3 l, E, sum = vec3(0);
   if (uLampE[u] > 0.0) { E = lighthouse(p, u, l); float nl = dot(n, l); sum += E * (max(0.0, (nl + thin) / (1.0 + thin)) + thin * 0.4 * max(0.0, -nl)); }
   if (uHeadE[u] > 0.0 && uFlicks[3].z + uFlicks[2].z > 0.0 && distance(p, uHeadlight[0]) < 120.0) for (int i = 0; i < 2; i++) { E = headlight(p, i, u, l); float nl = dot(n, l); sum += E * (max(0.0, (nl + thin) / (1.0 + thin)) + thin * 0.4 * max(0.0, -nl)); }
+  for (int i = 0; i < 8; i++) { if (i >= uBangs) break; E = flash(p, i, u, l); float nl = dot(n, l); sum += E * (max(0.0, (nl + thin) / (1.0 + thin)) + thin * 0.4 * max(0.0, -nl)); }
   return sum;
 }
 `;

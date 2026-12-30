@@ -121,4 +121,5 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
   #note dd { font-size: 20px; }
   #deploy i { display: none; }
 }
+@media (max-width: 398px) { .hands i { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

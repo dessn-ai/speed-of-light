@@ -35,6 +35,7 @@ The air turns to soup, and we'd be stretching other people's chemistry past anyt
 
 - **Light is late.** What you see at a point left the lamp `(there + back) / c` ago and left the point `back / c` ago. The way there winds the lighthouse beam up. The way back is why the arm coming towards you looks different from the one leaving.
 - **So are you.** Someone moving is hit by the same light as someone standing still at the same spot. So we draw that, then move it, `cos θ′ = (cos θ + v) / (1 + v cos θ)`, shift it by `D = γ(1 + v cos θ)` and brighten each frequency by `D³`.
+- **Fireworks are neither one colour nor on time.** A star leaves at 150 m/s of momentum, which at `c` = 60 m/s is 0.93 c, and the air slows it down. A 638 nm red coming straight at you starts out at 123 nm. Sound is mocked along with the air and still does 343 m/s. It gets there first, which isn't allowed.
 
 At cruising speed you cover eight metres of road per second on your own watch, in both universes. The clocks along the road count more seconds in one of them.
 

@@ -8,6 +8,7 @@ import { smooth, mix, clamp } from './gl.js';
 import { BEAM_FRAG, BEAM_OVER, lamps, onDuty, glowing } from './beam.js';
 import { SEEN, aberrate } from './relativity.js';
 import { verges } from './slow.js';
+import * as F from './firework.js';
 
 
 // Roughly how bright it is, so sixteen bits can hold both noon and midnight.
@@ -79,6 +80,7 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
   const getStars = lazy(() => P(S.STARS_VERT, S.STARS_FRAG));
   const getCopy = lazy(() => P(G.FULLSCREEN, 'in vec2 uv; out vec4 o; uniform sampler2D uFrom; void main() { o = texture(uFrom, uv); }'));
   const getBeam = lazy(() => P(G.FULLSCREEN, BEAM_FRAG(S.LIGHT, S.NOISE, SEEN)));
+  const getStar = lazy(() => P(F.STAR_VERT(S.EYES, SEEN), F.STAR_FRAG)), getTail = lazy(() => P(F.TAIL_VERT(S.EYES, SEEN), F.TAIL_FRAG));
   const getOver = lazy(() => P(G.FULLSCREEN, BEAM_OVER));
 
   const buffer = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
@@ -93,7 +95,7 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
     const a = Math.PI * j / N, b = Math.PI * i / N; ball.push(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b));
     if (j < N && i < N * 2) { const k = j * (N * 2 + 1) + i; ballIndex.push(k, k + 1, k + N * 2 + 1, k + 1, k + N * 2 + 2, k + N * 2 + 1); }
   }
-  let floatingBuffer, lastBubbleTime = -1; const bubble = { count: ballIndex.length, vao: vao(() => { buffer(new Float32Array(ball)); attribute(0, 3, gl.FLOAT, false); floatingBuffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, floatingBuffer); gl.bufferData(gl.ARRAY_BUFFER, floating, gl.DYNAMIC_DRAW); attribute(1, 4, gl.FLOAT, false, 0, 0, 1); buffer(new Uint16Array(ballIndex), gl.ELEMENT_ARRAY_BUFFER); }) };
+  let shells = null, floatingBuffer, lastBubbleTime = -1; const bubble = { count: ballIndex.length, vao: vao(() => { buffer(new Float32Array(ball)); attribute(0, 3, gl.FLOAT, false); floatingBuffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, floatingBuffer); gl.bufferData(gl.ARRAY_BUFFER, floating, gl.DYNAMIC_DRAW); attribute(1, 4, gl.FLOAT, false, 0, 0, 1); buffer(new Uint16Array(ballIndex), gl.ELEMENT_ARRAY_BUFFER); }) };
   const dice = random(4), uNoise = G.texture(gl, 256, 256, { format: gl.R8, wrap: gl.REPEAT, data: { format: gl.RED, type: gl.UNSIGNED_BYTE, pixels: new Uint8Array(65536).map(() => dice() * 256) } });
 
   let moonMap = G.texture(gl, 1, 1, { format: gl.RGBA8, data: { format: gl.RGBA, type: gl.UNSIGNED_BYTE, pixels: new Uint8Array([150, 150, 150, 255]) } });
@@ -196,7 +198,7 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
       uCam: s.eye, uSplit, uTime: s.time, uClock: s.clocks ?? [s.time, s.time], uC: two((u) => u.c),
       uGoldEdge: two((u) => u.goldEdge), uWave: two((u) => u.wavelength), uDye: two((u) => u.dye), uSkyK: two((u) => u.sky), uLamp: two((u) => u.headlights), uPre: pre, uFade: two((u) => u.starsFade),
       uTransmittance: sky.transmittance, uSky: sky.sky, uIrradiance: sky.irradiance, uAdapt: s.adapt ?? 1, uBoth: s.both ? 1 : 0,
-      uAround, ...lamps({ universes: s.universes, pre, duty, dark: s.dark, flicks: s.flicks, car: CAR, wall: WALL }), uGo: STILL, uSplitNdc: s.split * 2 - 1, uShift: STILL,
+      uAround, ...lamps({ universes: s.universes, pre, duty, dark: s.dark, flicks: s.flicks, bangs: s.bangs, car: CAR, wall: WALL }), uGo: STILL, uSplitNdc: s.split * 2 - 1, uShift: STILL,
     };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     sky.update(common);
@@ -285,7 +287,21 @@ export async function makeScene(gl, air, base = '', preloaded = null) {
     }
     gl.depthRange(0, 1); gl.disable(gl.CULL_FACE); gl.bindVertexArray(null); gl.depthMask(true); gl.disable(gl.BLEND);
     }
+    if (s.bangs?.length && !s.both) fireworks();
     gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST);
+    };
+    // Every star works out for itself where it was when it was last seen.
+    const fireworks = () => {
+      const pStar = getStar(), pTail = getTail(); if (!s.still && (!pStar.ready() || !pTail.ready())) return;
+      const sparks = shells ??= (() => { const b = buffer(F.stars()); return [0, 1].map((each) => vao(() => { gl.bindBuffer(gl.ARRAY_BUFFER, b); attribute(0, 4, gl.FLOAT, false, 0, 0, each); })); })();
+      gl.enable(gl.SCISSOR_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.depthRange(0, 0.5);
+      for (const [uSide, from, to] of [[0, 0, seam], [1, seam, s.w]]) for (const b of s.bangs) {
+        const uSpeed = s.universes[uSide].c, uSince = s.clocks[uSide] - b.when[uSide], late = F.away(b, s.eye) / uSpeed; if (to <= from || uSince < late || uSince > late + F.LASTS * 3) continue;
+        const own = { ...common, uGo: uSide && s.go || STILL, uView: view, uFrom: b.at, uSince, uSpeed, uSide, uPush: F.pushed(uSpeed), uPixel: s.h / 1080, uRes: [s.w, s.h], ...F.line(b) }; gl.scissor(from, 0, to - from, s.h);
+        pTail.use().set(own); gl.bindVertexArray(sparks[1]); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, F.COUNT.tail, F.COUNT.stars);
+        pStar.use().set(own); gl.bindVertexArray(sparks[0]); gl.drawArrays(gl.POINTS, 0, F.COUNT.stars);
+      }
+      gl.bindVertexArray(null); gl.depthMask(true); gl.depthRange(0, 1); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
     };
     const develop = (to, lit) => {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fbo);
