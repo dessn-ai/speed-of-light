@@ -99,12 +99,13 @@ export function bicycle() {
     pair(light, k) {
       const p = where(b.s), to = [LAMP[0] - p.x, 0, LAMP[2] - p.z], far = Math.hypot(...to), n = to.map((x) => x / far), h = heading(b.s), v = light.cycling(b.effort, light.c * k), go = h.map((x) => x * v), seen = aberrate(n, go);
       const up = [LAMP[0] - p.x, LAMP[1] - p.y, LAMP[2] - p.z], way = Math.hypot(...up), at = (d) => [p.x + d[0] * way, p.y + d[1] * way, p.z + d[2] * way], top = up.map((x) => x / way); // and where to point at it
-      return { far, n, seen, tops: [at(top), at(aberrate(top, direction(b.s).map((x) => x * v)))], times: (1 + n[0] * go[0] + n[2] * go[2]) / Math.sqrt(1 - v * v) };
+      return { v, far, n, seen, tops: [at(top), at(aberrate(top, direction(b.s).map((x) => x * v)))], times: (1 + n[0] * go[0] + n[2] * go[2]) / Math.sqrt(1 - v * v) };
     },
-    // The seam goes between the two of them. When you stop, that's down the middle of it.
+    // The seam goes between the two of them. When you stop, that's down the middle of it. While you're pedalling it keeps off the real one,
+    // because half a lighthouse is a poor thing to aim for.
     camera(look, light, k, seam) {
-      const p = where(b.s), h = heading(b.s), { far, n, seen, times } = b.pair(light, k), [a, z] = [n, seen].map((d) => Math.atan2(d[0], -d[2]) / DEG), half = Math.atan(3 / far) / DEG;
-      return { ...p, yaw: (a + half + z - half / times) / 2 - seam + look[0], pitch: clamp(Math.asin(h[1]) / DEG * 0.35 - 3.5 + look[1], -60, 60), fov: RIDE, near: 0.25 };
+      const p = where(b.s), h = heading(b.s), { v, far, n, seen, times } = b.pair(light, k), [a, z] = [n, seen].map((d) => Math.atan2(d[0], -d[2]) / DEG), half = Math.atan(3 / far) / DEG, middle = (a + half + z - half / times) / 2, off = Math.max(0, a + half * 1.7 - middle) * (b.pedalling ? 1 : smooth(0.1, 0.5, v));
+      return { ...p, yaw: middle + off - seam + look[0], pitch: clamp(Math.asin(h[1]) / DEG * 0.35 - 3.5 + look[1], -60, 60), fov: RIDE, near: 0.25 };
     },
     velocity(light, k) { const v = light.cycling(b.effort, light.c * k); return v > 1e-3 ? direction(b.s).map((x) => x * v) : null; },
   });
