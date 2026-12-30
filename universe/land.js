@@ -69,12 +69,19 @@ function grid(rows, cols, at, colour, heightAt, seabed) {
 const paint = (r, g, b, m) => [Math.sqrt(clamp(r)) * 255, Math.sqrt(clamp(g)) * 255, Math.sqrt(clamp(b)) * 255, m];
 const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 
+const RINGS = 260, SPOKES = 488;
+const spot = (j, k) => { const r = j ? 0.6 * (1250 / 0.6) ** (j ** 0.92) : 0, a = (k * 2 - 1) * Math.PI; return [Math.sin(a) * r, -Math.cos(a) * r]; }; // all the way round and right up to your feet, now that they move
+// How high the ground is once it has been made of triangles. A long way from the car that isn't the same thing, and grass planted at the right height is mostly underneath.
+const corners = new Map();
+export function ground(x, z) {
+  const j = clamp((Math.log(Math.max(Math.hypot(x, z), 0.61) / 0.6) / Math.log(1250 / 0.6)) ** (1 / 0.92), 0, 0.999) * (RINGS - 1), k = (Math.atan2(x, -z) / Math.PI + 1) / 2 * (SPOKES - 1), J = Math.floor(j), K = Math.min(Math.floor(k), SPOKES - 2);
+  const at = (j, k) => { const id = j * SPOKES + k; let p = corners.get(id); if (!p) { const [x, z] = spot(j / (RINGS - 1), k / (SPOKES - 1)); corners.set(id, p = [x, height(x, z), z]); } return p; };
+  const b = at(J, K + 1), c = at(J + 1, K), a = j - J + k - K < 1 ? at(J, K) : at(J + 1, K + 1), ux = b[0] - a[0], uz = b[2] - a[2], vx = c[0] - a[0], vz = c[2] - a[2], px = x - a[0], pz = z - a[2], d = ux * vz - uz * vx;
+  return a[1] + (b[1] - a[1]) * (px * vz - pz * vx) / d + (c[1] - a[1]) * (ux * pz - uz * px) / d;
+}
+
 export function nearLand() {
-  const angle = (k) => (k * 2 - 1) * Math.PI;
-  const land = grid(260, 488, (j, k) => {
-    const r = j ? 0.6 * (1250 / 0.6) ** (j ** 0.92) : 0, a = angle(k); // all the way round and right up to your feet, now that they move
-    return [Math.sin(a) * r, -Math.cos(a) * r];
-  }, (x, z, h, up) => {
+  const land = grid(RINGS, SPOKES, spot, (x, z, h, up) => {
     const patch = fbm(x / 9, z / 9, 4), broad = fbm(x / 60, z / 60, 3);
     const grass = blend([0.070, 0.098, 0.026], [0.150, 0.138, 0.052], clamp(0.42 + broad * 0.9 + patch * 0.7));
     const rock = blend([0.150, 0.135, 0.118], [0.27, 0.24, 0.20], clamp(0.5 + fbm(x / 6, h / 3, 4)));

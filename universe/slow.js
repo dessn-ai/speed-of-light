@@ -1,6 +1,6 @@
 // Below 0.4×, where light is something you wait for. The slider, a crane, a bicycle and a light switch.
 import { clamp, mix, smooth } from './gl.js';
-import { height } from './land.js';
+import { ground as turf, height } from './land.js';
 import { fbm, random } from './noise.js';
 import { LAMP } from './beam.js';
 import { aberrate, boost } from './relativity.js';
@@ -59,17 +59,19 @@ function where(s) {
 function direction(s) { const r = path(); let i = 1; while (i < r.length - 1 && r[i].along < s) i++; const a = r[i - 1], b = r[i], n = b.along - a.along; return [(b.x - a.x) / n, (b.y - a.y) / n, (b.z - a.z) / n]; }
 export function heading(s) { const a = where(clamp(s - 5, 0, LENGTH())), b = where(clamp(s + 5, 0, LENGTH())), n = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); return [(b.x - a.x) / n, (b.y - a.y) / n, (b.z - a.z) / n]; }
 
-// Grass either side of it, in the same form as land.js grows it.
+// Grass either side of it, in the same form as land.js grows it, and which way the ground slopes. In order of appearance, so only the part near you is ever drawn.
 export function verges(count) {
-  const r = random(8), p = path(), out = new Float32Array(count * 8); let n = 0;
-  for (let tries = 0; n < count && tries < count * 1.6; tries++) { // in order of appearance, so only the part near you is ever drawn
-    const i = 1 + Math.min(p.length - 2, Math.floor(tries / (count * 1.6) * (p.length - 1))), a = p[i], b = p[i - 1], l = Math.hypot(a.x - b.x, a.z - b.z) || 1, near = r() < 0.7;
-    const off = (r() < 0.5 ? -1 : 1) * (near ? 0.3 + 4.5 * r() ** 1.4 : 4 + 14 * r()), x = a.x - (a.z - b.z) / l * off + (r() - 0.5) * 1.6, z = a.z + (a.x - b.x) / l * off + (r() - 0.5) * 1.6;
+  const r = random(8), p = path(), size = 10, out = new Float32Array(count * size), metres = []; let n = 0, i = 1;
+  for (let tries = 0; n < count && tries < count * 1.6; tries++) {
+    const along = tries / (count * 1.6) * LENGTH(); while (i < p.length - 1 && p[i].along < along) i++; while (metres.length <= along) metres.push(n);
+    const a = p[i], b = p[i - 1], l = Math.hypot(a.x - b.x, a.z - b.z) || 1, near = r() < 0.8;
+    const off = (r() < 0.5 ? -1 : 1) * (near ? 5.5 * r() ** 1.15 : 5 + 13 * r()), x = a.x - (a.z - b.z) / l * off + (r() - 0.5) * 1.6, z = a.z + (a.x - b.x) / l * off + (r() - 0.5) * 1.6;
     const tuft = fbm(x / 1.7 + 40, z / 1.7, 3); if (r() > 0.75 + tuft * 1.4) continue;
-    const y = height(x, z); if (y < 24 || Math.abs(y - height(x + 0.7, z)) > 0.8) continue;
-    out.set([x, y - 0.03, z, r() * 6.283, (0.08 + 0.17 * r() ** 1.8) * (1 + tuft * 1.3) * (near ? 1 : 1.3), clamp(0.42 + fbm(x / 60, z / 60, 3) * 0.9 + fbm(x / 9, z / 9, 4) * 0.7 + (r() - 0.5) * 0.5), r(), near ? 1.5 : 2.6], n++ * 8);
+    const y = turf(x, z), e = (turf(x + 0.6, z) - y) / 0.6, s = (turf(x, z + 0.6) - y) / 0.6; if (y < 24 || Math.hypot(e, s) > 1.1) continue;
+    out.set([x, y - 0.03, z, r() * 6.283, (0.08 + 0.17 * r() ** 1.8) * (1 + tuft * 1.3) * (near ? 1 : 1.3), clamp(0.42 + fbm(x / 60, z / 60, 3) * 0.9 + fbm(x / 9, z / 9, 4) * 0.7 + (r() - 0.5) * 0.5), r(), near ? 1.5 : 2.6, e, s], n++ * size);
   }
-  return { blades: out.subarray(0, n * 8), range: (s) => { const f = (x) => Math.floor(clamp(x / LENGTH()) * n), a = f(s - 14); return [a, f(s + 75) - a]; } };
+  const at = (s) => s < 0 ? 0 : metres[Math.floor(s)] ?? n;
+  return { blades: out.subarray(0, n * size), size, between: (from, to) => [at(from), at(to) - at(from)] };
 }
 
 // You pedal the way you always do, and it always feels like eight metres a second: by your own watch, that is the

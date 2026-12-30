@@ -303,17 +303,17 @@ void main() {
 export const SHADOW_FRAG = `void main() {}`;
 
 export const GRASS_VERT = LIGHT.replace('int universe() { return gl_FragCoord.x < uSplit ? 0 : 1; }', '') + SUNNY + ARRIVED + LAMPS.replace('fwidth(r)', '0.0') + `
-layout(location=0) in vec4 iAt; layout(location=1) in vec4 iB;
-uniform mat4 uView, uShadowView; uniform vec3 uShift; uniform float uSplitNdc;
+layout(location=0) in vec4 iAt; layout(location=1) in vec4 iB; layout(location=2) in vec2 iSlope;
+uniform mat4 uView, uShadowView; uniform float uSplitNdc; uniform vec2 uShift; // how far to move this one, and which way to start from
 centroid out vec3 vColor;
 vec3 seen(vec3 p, vec3 eye) { if (uGo == vec3(0)) return p; vec3 q = p - eye; float r = length(q); return eye + aberrate(q / r, uGo) * r; }
 void main() {
-  vec4 iA = iAt + vec4(uShift.x, 0, uShift.y, uShift.z);
+  vec2 over = uShift.x * vec2(cos(iB.z * 6.283 + uShift.y), sin(iB.z * 6.283 + uShift.y)); vec4 iA = iAt + vec4(over.x, dot(iSlope, over), over.y, uShift.y);
   vec4 at = uView * vec4(seen(iA.xyz, uCam), 1.0);
   if (at.w < -0.5 || abs(at.x) > at.w * 1.12 + 0.8 || abs(at.y) > at.w * 1.15 + 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vColor = vec3(0); return; }
   int k = gl_VertexID; float t = float(k / 2) / 3.0, side = (k & 1) == 0 ? -1.0 : 1.0;
   if (k == 6) { t = 1.0; side = 0.0; }
-  float s = sin(iA.w), c = cos(iA.w), h = iB.x, w = 0.0042 * iB.w * (1.0 - t * 0.75) * (0.7 + 0.6 * iB.z);
+  float s = sin(iA.w), c = cos(iA.w), h = iB.x, w = 0.0042 * iB.w * (1.0 - t * 0.75) * (0.7 + 0.6 * iB.z) * max(1.0, distance(iA.xyz, uCam) / 9.0);
   int u0 = at.x < uSplitNdc * at.w ? 0 : 1; float when = uClock[u0] - distance(iA.xyz, uCam) / uC[u0]; // old news from every blade
   float gust = sin(when * 1.15 + iA.x * 0.21 + iA.z * 0.17) * 0.5 + sin(when * 2.7 + iA.x * 0.9 + iB.z * 6.0) * 0.22;
   float lean = (0.22 + 0.5 * iB.z + gust * 0.20) * h;

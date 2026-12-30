@@ -129,7 +129,7 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
   let behind = null, verge = null;
   function furnish() {
     if (behind) return; behind = landVao(Land.farLand(1.12, 3.0, 170));
-    const { blades, range } = verges(36000); verge = { range, copies: matchMedia('(pointer: coarse)').matches ? 2 : 6, vao: gl.createVertexArray(), buffer: buffer(blades) };
+    const { blades, size, between } = verges(36000); verge = { between, stride: size * 4, thick: matchMedia('(pointer: coarse)').matches ? 0.4 : 1, vao: gl.createVertexArray(), buffer: buffer(blades) };
   }
 
   // Things people made. Absent until the file arrives, which on a train can be a while after the sea does.
@@ -211,7 +211,7 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
       uCam: s.eye, uSplit, uTime: s.time, uClock: s.clocks ?? [s.time, s.time], uC: two((u) => u.c),
       uGoldEdge: two((u) => u.goldEdge), uWave: two((u) => u.wavelength), uDye: two((u) => u.dye), uSkyK: two((u) => u.sky), uLamp: two((u) => u.headlights), uPre: pre, uFade: two((u) => u.starsFade),
       uTransmittance: sky.transmittance, uSky: sky.sky, uIrradiance: sky.irradiance, uAdapt: s.adapt ?? 1, uBoth: s.both ? 1 : 0,
-      uAround, ...lamps({ universes: s.universes, pre, duty, dark: s.dark, flicks: s.flicks, bangs: s.bangs, car: CAR, wall: WALL }), uGo: STILL, uSplitNdc: s.split * 2 - 1, uShift: STILL,
+      uAround, ...lamps({ universes: s.universes, pre, duty, dark: s.dark, flicks: s.flicks, bangs: s.bangs, car: CAR, wall: WALL }), uGo: STILL, uSplitNdc: s.split * 2 - 1, uShift: [0, 0],
     };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     sky.update(common);
@@ -263,13 +263,14 @@ export async function makeScene(gl, air, base = '', preloaded = null, patience =
     pNear.use().set(world); gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(near.vao); gl.drawElements(gl.TRIANGLES, near.count, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(grass.vao); pGrass.use().set({ ...world, uSplitNdc: uSplit / s.w * 2 - 1 }); if (overlook < 130) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, grass.count);
-    if (verge && s.riding !== undefined) { // the same few thousand blades, several times over, moved a bit
-      const [first, n] = verge.range(s.riding); gl.bindVertexArray(verge.vao);
-      if (verge.lastFirst !== first) {
-        verge.lastFirst = first; gl.bindBuffer(gl.ARRAY_BUFFER, verge.buffer);
-        attribute(0, 4, gl.FLOAT, false, 32, first * 32, 1); attribute(1, 4, gl.FLOAT, false, 32, first * 32 + 16, 1);
+    if (verge && s.riding !== undefined) { // the same few thousand blades, several times over, each moved a bit. Mostly where you're looking
+      gl.bindVertexArray(verge.vao);
+      for (const [from, to, times, stray] of uGo === STILL ? [[1, 7, 40, 0.6], [7, 15, 20, 0.6], [15, 32, 7, 0.5], [32, 56, 2, 0.4]] : [[-14, 0, 5, 0.5], [0, 12, 26, 0.6], [12, 32, 8, 0.5], [32, 70, 2, 0.4]]) {
+        const [first, n] = verge.between(s.riding + from, s.riding + to), at = first * verge.stride; if (n <= 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, verge.buffer);
+        attribute(0, 4, gl.FLOAT, false, verge.stride, at, 1); attribute(1, 4, gl.FLOAT, false, verge.stride, at + 16, 1); attribute(2, 2, gl.FLOAT, false, verge.stride, at + 32, 1);
+        for (let i = 0; i < times * verge.thick; i++) { pGrass.set({ uShift: [stray * Math.sqrt(i / times), i * 2.4] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, n); }
       }
-      for (let i = 0; i < verge.copies / (uGo === STILL ? 2 : 1); i++) { pGrass.set({ uShift: [Math.sin(i * 2.4) * 0.09 * i, Math.cos(i * 2.4) * 0.09 * i, i * 1.7] }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, n); }
+      pGrass.set({ uShift: [0, 0] });
     }
     gl.bindVertexArray(sea.vao); pSea.use().set({ ...world, uWaves: waves }); gl.drawElements(gl.TRIANGLES, sea.count, gl.UNSIGNED_INT, 0);
     gl.depthRange(0.5, 1); pSea.set({ uView: distant }); gl.drawElements(gl.TRIANGLES, sea.count, gl.UNSIGNED_INT, 0);
